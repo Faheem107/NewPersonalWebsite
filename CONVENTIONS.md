@@ -130,15 +130,25 @@ Body text is full ink. Muted grey is for captions, asides and summaries.
 
 **No em dashes anywhere.** Use a comma, colon or full stop, or restructure.
 
-Voice is humble and plain enough to follow first time. The thoughts are allowed to be
-reflective and to end on a question about the reader or the writer, as long as
-it is first person and unsure of itself. Avoid the generic tells:
+Voice is humble and plain enough to follow first time. The thoughts are precise
+first: what is known, and how sure anyone is, then a small first-person remark.
+They are reflective without being grand, and they do not end on a moral. Avoid the generic tells:
 "Here is the strange part", rhetorical questions as transitions, triads for
 rhythm, a closing aphorism on every piece, "genuinely beautiful", "worth thinking
 about". Vary sentence and paragraph length.
 
 Watch the last clause of a sentence. That is where a flourish gets smuggled in,
 and it is usually doing the job the description should have done.
+
+## Photographs
+
+The gallery sets photographs in rows by month, each picture's share of the row
+being its aspect ratio, so heights match and nothing is cropped. They carry no
+plate: a frame around every picture was more frame than picture.
+
+`components/photo-viewer.tsx` is a native scroll-snap track. Keep the movement
+the browser's, and always name a width in the image URL: without one the host
+sends a 1200px copy, not the original.
 
 ## Glosses
 

@@ -18,8 +18,9 @@ export default function SmoothScroll() {
     gsap.registerPlugin(ScrollTrigger)
 
     const lenis = new Lenis({
-      duration: 1.05,
-      easing: t => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+      // A lerp rather than a fixed duration: it tracks the hand and settles
+      // quickly, where restarting a one-second ease on every wheel event trails.
+      lerp: 0.14,
       touchMultiplier: 1.6,
       // Contents links glide, and stop at the target's scroll-margin.
       anchors: true,

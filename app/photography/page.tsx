@@ -1,12 +1,11 @@
 'use client'
 
-import React, { useState, useEffect, useCallback, useRef } from 'react'
-import { createPortal } from 'react-dom'
-import { motion, AnimatePresence } from 'motion/react'
+import React, { useCallback, useState } from 'react'
+import { AnimatePresence } from 'motion/react'
 import Backdrop from '@/components/backdrop/pattern'
 import PageHeader from '@/components/page-header'
+import PhotoViewer, { FadeImage, sized, srcSet, type Photo } from '@/components/photo-viewer'
 import { useHighlight, useStick } from '@/lib/motion/pointer'
-import { useScrollLock } from '@/lib/motion/scroll-lock'
 
 /**
  * Every photograph, newest first.
@@ -297,55 +296,63 @@ const PHOTOS: [id: string, taken: string, ratio: number][] = [
   ['1DzRVfOkwkCyfu1im2qmUFtjVLgt6dY20', '2024-12-20', 1.497],
   ['1SPq47xnq-mTQ_teNL2QpSCNpCG5n5H3t', '2024-12-20', 1.497],
 ]
-type Item = {
-  id: string
-  type: 'film' | 'photography'
-  imageUrl: string
-  videoUrl?: string
-  /** ISO date the photograph was taken, from its own EXIF */
-  taken?: string
-  /** Width over height, so the tile has its height before the image loads. */
-  ratio?: number
-}
-
-/**
- * The `=w` suffix is lh3's own resize, so a grid tile asks for the width it is
- * drawn at rather than the several-megabyte original. Only the lightbox pulls
- * the full file.
- *
- * lh3 throttles by referring site and answers 429 once a page asks for a few
- * dozen at once, so every <img> here sends no referrer.
- */
-function sized(url: string, width: number) {
-  return `${url}=w${width}`
-}
+const MONTHS = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+]
 
 /** "2026-07-26" as "July 2026". The day is noise at this scale. */
 function monthOf(iso: string) {
   const [y, m] = iso.split('-')
-  return `${
-    ['January','February','March','April','May','June',
-     'July','August','September','October','November','December'][Number(m) - 1]
-  } ${y}`
+  return `${MONTHS[Number(m) - 1]} ${y}`
 }
 
-const GALLERY_ITEMS: Item[] = [
-  // The film sits at the top rather than at its date. It is the only one, and
-  // the chronology is a claim about the photographs.
-  {
-    id: 'ninaivu-film',
-    type: 'film',
-    imageUrl: 'https://lh3.googleusercontent.com/d/1J8QtfX7sUyyT346qgt8P8gFK4OrC6aOe',
-    videoUrl: 'https://www.youtube.com/watch?v=1DDs1A89pIw',
-  },
-  ...PHOTOS.map<Item>(([id, taken, ratio], index) => ({
-    id: `photo-${index}`,
-    type: 'photography',
-    imageUrl: `https://lh3.googleusercontent.com/d/${id}`,
-    taken,
-    ratio,
-  })),
-]
+const GALLERY: Photo[] = PHOTOS.map(([id, taken, ratio]) => ({
+  id,
+  imageUrl: `https://lh3.googleusercontent.com/d/${id}`,
+  caption: monthOf(taken),
+  ratio,
+}))
+
+const FILM = {
+  imageUrl: 'https://lh3.googleusercontent.com/d/1J8QtfX7sUyyT346qgt8P8gFK4OrC6aOe',
+  videoUrl: 'https://www.youtube.com/watch?v=1DDs1A89pIw',
+  ratio: 1.775,
+}
+
+type Placed = Photo & { index: number }
+type Row = { photos: Placed[]; span: number }
+
+/** A row is full once its ratios add up to this. Lower makes taller rows. */
+const FULL = 1.7
+
+/**
+ * Photographs in date order, split by month and set in rows.
+ *
+ * Within a row each picture's share of the width is its aspect ratio, which is
+ * what makes every one the same height with nothing cropped. `span` is what the
+ * row divides its width by: a last row that did not fill keeps to a normal
+ * height and leaves the rest of the line empty.
+ */
+const ISSUES = (() => {
+  const issues: { month: string; rows: Row[] }[] = []
+  GALLERY.forEach((photo, index) => {
+    let issue = issues.at(-1)
+    if (issue?.month !== photo.caption) {
+      issue = { month: photo.caption, rows: [] }
+      issues.push(issue)
+    }
+    let row = issue.rows.at(-1)
+    if (!row || row.span >= FULL) {
+      row = { photos: [], span: 0 }
+      issue.rows.push(row)
+    }
+    row.photos.push({ ...photo, index })
+    row.span += photo.ratio
+  })
+  for (const { rows } of issues) for (const row of rows) row.span = Math.max(row.span, FULL)
+  return issues
+})()
 
 const FILTERS = ['all', 'photography', 'film'] as const
 type Filter = (typeof FILTERS)[number]
@@ -373,210 +380,49 @@ function FilterLink({
   )
 }
 
-function Lightbox({
-  item,
-  onClose,
-  onNext,
-  onPrev,
+/** One picture. `share` is the part of the row's width it takes from md up. */
+function Tile({
+  imageUrl,
+  ratio,
+  share,
+  eager,
+  label,
+  onOpen,
 }: {
-  item: Item
-  onClose: () => void
-  onNext: () => void
-  onPrev: () => void
+  imageUrl: string
+  ratio: number
+  share: number
+  eager?: boolean
+  label: string
+  onOpen: () => void
 }) {
-  useScrollLock(true)
-
-  // Swipe: the first thing anyone tries on a phone. Pointer events cover touch
-  // and a trackpad drag alike, and 44px is far enough not to fire on a tap.
-  const swipeStart = useRef<{ x: number; y: number } | null>(null)
-
-  const onPointerDown = (e: React.PointerEvent) => {
-    swipeStart.current = { x: e.clientX, y: e.clientY }
-  }
-
-  const onPointerUp = (e: React.PointerEvent) => {
-    const start = swipeStart.current
-    swipeStart.current = null
-    if (!start) return
-    const dx = e.clientX - start.x
-    // Ignore anything that was mostly vertical: that is a scroll attempt.
-    if (Math.abs(dx) < 44 || Math.abs(dx) < Math.abs(e.clientY - start.y)) return
-    if (dx < 0) onNext()
-    else onPrev()
-  }
-
-  if (typeof document === 'undefined') return null
-
-  return createPortal(
-    <motion.div
-      className="fixed inset-0 z-[120] flex flex-col items-center justify-center bg-background/95 p-4 md:p-12"
-      style={{ height: '100dvh' }}
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      onClick={onClose}
-      role="dialog"
-      aria-modal="true"
-      aria-label="Photograph"
-    >
-      <button
-        onClick={e => {
-          e.stopPropagation()
-          onClose()
-        }}
-        className="caption fixed right-4 z-10 flex min-h-11 items-center px-3 md:right-10"
-        style={{ top: 'calc(env(safe-area-inset-top) + 0.75rem)' }}
-      >
-        Close [esc]
-      </button>
-
-      {/* When it was taken. The gallery is ordered by this, so it is worth
-          being able to see it rather than having to infer it from the order. */}
-      {item.taken && (
-        <span
-          className="caption fixed left-4 z-10 flex min-h-11 items-center md:left-10"
-          style={{ top: 'calc(env(safe-area-inset-top) + 0.75rem)' }}
-        >
-          {monthOf(item.taken)}
-        </span>
-      )}
-
-      {/* Arrows flank the image from sm up. Below that they sat on top of the
-          photograph, which on a phone is most of the screen. */}
-      <button
-        onClick={e => {
-          e.stopPropagation()
-          onPrev()
-        }}
-        aria-label="Previous"
-        className="absolute left-2 top-1/2 hidden -translate-y-1/2 p-4 text-3xl text-muted-foreground transition-colors hover:text-foreground sm:block md:left-8 md:text-4xl"
-      >
-        ←
-      </button>
-
-      <div
-        className="relative flex w-full max-w-7xl flex-1 select-none items-center justify-center"
-        onClick={e => e.stopPropagation()}
-        onPointerDown={onPointerDown}
-        onPointerUp={onPointerUp}
-      >
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.img
-            key={item.id}
-            src={item.imageUrl}
-            referrerPolicy="no-referrer"
-            alt=""
-            className="h-auto max-h-full max-w-full rounded-sm object-contain"
-            initial={{ opacity: 0, scale: 0.98 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.98 }}
-            transition={{ duration: 0.25, ease: [0.25, 0.1, 0.25, 1] }}
-            draggable={false}
-          />
-        </AnimatePresence>
-      </div>
-
-      <button
-        onClick={e => {
-          e.stopPropagation()
-          onNext()
-        }}
-        aria-label="Next"
-        className="absolute right-2 top-1/2 hidden -translate-y-1/2 p-4 text-3xl text-muted-foreground transition-colors hover:text-foreground sm:block md:right-8 md:text-4xl"
-      >
-        →
-      </button>
-
-      {/* Phones get the same two controls as a row under the image, where a
-          thumb already is. */}
-      <div
-        className="flex shrink-0 items-center gap-10 pt-3 sm:hidden"
-        style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
-        onClick={e => e.stopPropagation()}
-      >
-        <button onClick={onPrev} aria-label="Previous" className="px-6 py-2 text-3xl text-muted-foreground">
-          ←
-        </button>
-        <button onClick={onNext} aria-label="Next" className="px-6 py-2 text-3xl text-muted-foreground">
-          →
-        </button>
-      </div>
-    </motion.div>,
-    document.body,
-  )
-}
-
-function GalleryItem({ item, onOpen }: { item: Item; onOpen: () => void }) {
   const highlight = useHighlight()
 
   return (
-    // No `layout`. With 150 tiles it measures every one of them on each filter
-    // change, which is the whole cost of the page on a phone; the fade covers
-    // the reflow just as well.
-    <motion.button
+    <button
       {...highlight}
       type="button"
-      initial={{ opacity: 0, y: 32 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, scale: 0.97 }}
-      transition={{ duration: 0.6, ease: [0.215, 0.61, 0.355, 1] }}
-      className="group block w-full text-left"
+      aria-label={label}
       onClick={onOpen}
+      className="block w-full overflow-hidden bg-secondary md:w-auto md:[flex:var(--ratio)_1_0%]"
+      style={{ aspectRatio: ratio, '--ratio': ratio } as React.CSSProperties}
     >
-      {/* A plate, like everything else: framed field, hairline edge, no lift. */}
-      <div className="plate relative flex min-h-[280px] items-center justify-center overflow-hidden p-2 transition-colors duration-500 group-hover:border-foreground/25">
-        <img
-          src={sized(item.imageUrl, 800)}
-          srcSet={`${sized(item.imageUrl, 600)} 600w, ${sized(item.imageUrl, 1200)} 1200w`}
-          sizes="(max-width: 768px) 100vw, 40vw"
-          alt=""
-          loading="lazy"
-          referrerPolicy="no-referrer"
-          decoding="async"
-          style={{ aspectRatio: item.ratio }}
-          className="block h-auto w-full rounded-md bg-secondary object-contain"
-        />
-
-        {item.videoUrl && (
-          <span className="caption absolute bottom-4 left-4 rounded-sm bg-background/80 px-2 py-1">
-            Film
-          </span>
-        )}
-      </div>
-    </motion.button>
+      <FadeImage
+        // Before src, or the browser starts on it before learning it is lazy.
+        loading={eager ? 'eager' : 'lazy'}
+        src={sized(imageUrl, 1200)}
+        srcSet={srcSet(imageUrl, [600, 900, 1200, 1600, 2048])}
+        sizes={`(max-width: 767px) 100vw, (max-width: 1152px) ${Math.round(share * 95)}vw, ${Math.round(share * 1088)}px`}
+        className="h-full w-full"
+      />
+    </button>
   )
 }
 
 export default function PhotographyPage() {
   const [filter, setFilter] = useState<Filter>('all')
-  const [selected, setSelected] = useState<Item | null>(null)
-
-  const filtered =
-    filter === 'all' ? GALLERY_ITEMS : GALLERY_ITEMS.filter(item => item.type === filter)
-
-  const lightboxItems = filtered.filter(item => !item.videoUrl)
-  const currentIndex = lightboxItems.findIndex(item => item.id === selected?.id)
-
-  const handleNext = useCallback(() => {
-    if (currentIndex === -1) return
-    setSelected(lightboxItems[(currentIndex + 1) % lightboxItems.length])
-  }, [currentIndex, lightboxItems])
-
-  const handlePrev = useCallback(() => {
-    if (currentIndex === -1) return
-    setSelected(lightboxItems[(currentIndex - 1 + lightboxItems.length) % lightboxItems.length])
-  }, [currentIndex, lightboxItems])
-
-  useEffect(() => {
-    if (!selected) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setSelected(null)
-      else if (e.key === 'ArrowRight') handleNext()
-      else if (e.key === 'ArrowLeft') handlePrev()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [selected, handleNext, handlePrev])
+  const [open, setOpen] = useState<number | null>(null)
+  const close = useCallback(() => setOpen(null), [])
 
   return (
     <main className="min-h-[100svh]">
@@ -600,31 +446,61 @@ export default function PhotographyPage() {
           ))}
         </div>
 
-        <motion.div className="mt-12 grid grid-cols-1 gap-x-10 gap-y-14 md:grid-cols-2">
-          <AnimatePresence mode="popLayout">
-            {filtered.map(item => (
-              <GalleryItem
-                key={item.id}
-                item={item}
-                onOpen={() => {
-                  if (item.videoUrl) window.open(item.videoUrl, '_blank', 'noopener,noreferrer')
-                  else setSelected(item)
-                }}
+        {/* The film sits at the top rather than at its date. It is the only one,
+            and the chronology is a claim about the photographs. */}
+        {filter !== 'photography' && (
+          <section className="mt-12">
+            <h2 className="caption mb-4">Film</h2>
+            <div className="flex">
+              <Tile
+                imageUrl={FILM.imageUrl}
+                ratio={FILM.ratio}
+                share={1}
+                eager
+                label="Watch Ninaivu on YouTube"
+                onOpen={() => window.open(FILM.videoUrl, '_blank', 'noopener,noreferrer')}
               />
-            ))}
-          </AnimatePresence>
-        </motion.div>
+            </div>
+          </section>
+        )}
+
+        {filter !== 'film' &&
+          ISSUES.map(({ month, rows }, i) => (
+            <section key={month} className={i === 0 ? 'mt-12' : 'mt-20 md:mt-28'}>
+              <h2 className="caption mb-4">{month}</h2>
+              <div className="flex flex-col gap-3 md:gap-4">
+                {rows.map(({ photos, span }) => {
+                  const filled = photos.reduce((sum, p) => sum + p.ratio, 0)
+                  return (
+                    <div key={photos[0].id} className="flex flex-col gap-3 md:flex-row md:gap-4">
+                      {photos.map(photo => (
+                        <Tile
+                          key={photo.id}
+                          imageUrl={photo.imageUrl}
+                          ratio={photo.ratio}
+                          share={photo.ratio / span}
+                          eager={photo.index < 3}
+                          label={`Open photograph ${photo.index + 1}, ${month}`}
+                          onOpen={() => setOpen(photo.index)}
+                        />
+                      ))}
+                      {span > filled && (
+                        <div
+                          aria-hidden
+                          className="hidden md:block"
+                          style={{ flex: `${span - filled} 1 0%` }}
+                        />
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            </section>
+          ))}
       </div>
 
       <AnimatePresence>
-        {selected && !selected.videoUrl && (
-          <Lightbox
-            item={selected}
-            onClose={() => setSelected(null)}
-            onNext={handleNext}
-            onPrev={handlePrev}
-          />
-        )}
+        {open !== null && <PhotoViewer photos={GALLERY} start={open} onClose={close} />}
       </AnimatePresence>
     </main>
   )

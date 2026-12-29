@@ -249,6 +249,25 @@ html[data-motion='on'] [data-enter] {
   opacity: 0;
 }
 
+/* Photographs arrive with a fade over their held space. Behind the motion flag,
+   so they are never hidden with JavaScript off. */
+html[data-motion='on'] .photo {
+  opacity: 0;
+  transition: opacity 0.5s ease-out;
+}
+
+html[data-motion='on'] .photo[data-loaded='true'] {
+  opacity: 1;
+}
+
+.photo-track {
+  scrollbar-width: none;
+}
+
+.photo-track::-webkit-scrollbar {
+  display: none;
+}
+
 /* --------------------------------------------------------------------------
    Weight-on-hover.
    Text thickens under the pointer instead of changing colour. Only works on a
