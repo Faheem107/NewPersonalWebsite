@@ -312,6 +312,9 @@ type Item = {
  * The `=w` suffix is lh3's own resize, so a grid tile asks for the width it is
  * drawn at rather than the several-megabyte original. Only the lightbox pulls
  * the full file.
+ *
+ * lh3 throttles by referring site and answers 429 once a page asks for a few
+ * dozen at once, so every <img> here sends no referrer.
  */
 function sized(url: string, width: number) {
   return `${url}=w${width}`
@@ -461,6 +464,7 @@ function Lightbox({
           <motion.img
             key={item.id}
             src={item.imageUrl}
+            referrerPolicy="no-referrer"
             alt=""
             className="h-auto max-h-full max-w-full rounded-sm object-contain"
             initial={{ opacity: 0, scale: 0.98 }}
@@ -527,6 +531,7 @@ function GalleryItem({ item, onOpen }: { item: Item; onOpen: () => void }) {
           sizes="(max-width: 768px) 100vw, 40vw"
           alt=""
           loading="lazy"
+          referrerPolicy="no-referrer"
           decoding="async"
           style={{ aspectRatio: item.ratio }}
           className="block h-auto w-full rounded-md bg-secondary object-contain"
