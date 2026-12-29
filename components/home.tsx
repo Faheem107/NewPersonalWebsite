@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { motion } from 'motion/react'
 import { gsap } from 'gsap'
 import { SplitText } from 'gsap/SplitText'
 import CircularMenu from '@/components/circular-menu'
@@ -87,9 +88,26 @@ export default function Home({ lately }: { lately: LatelyProps }) {
                 data-explore
                 onClick={() => setOpen(v => !v)}
                 aria-pressed={open}
-                className="caption mt-10 flex min-h-11 items-center rounded-full border border-border px-5 transition-colors hover:border-foreground/40 hover:text-foreground"
+                aria-label={open ? 'collapse' : 'explore'}
+                className="caption mt-8 flex min-h-11 items-center text-foreground/75 transition-colors hover:text-foreground"
               >
-                {open ? 'collapse' : 'explore'}
+                {/* One word rolls up as the other arrives from below. */}
+                <span aria-hidden className="grid justify-items-center overflow-hidden md:justify-items-end">
+                  {['explore', 'collapse'].map((word, i) => {
+                    const shown = open === (i === 1)
+                    return (
+                      <motion.span
+                        key={word}
+                        className="col-start-1 row-start-1"
+                        initial={false}
+                        animate={{ y: shown ? '0%' : i ? '110%' : '-110%', opacity: shown ? 1 : 0 }}
+                        transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+                      >
+                        {word}
+                      </motion.span>
+                    )
+                  })}
+                </span>
               </button>
             </Magnetic>
           </div>

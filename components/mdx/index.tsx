@@ -62,7 +62,7 @@ export const Proof = (p: { children: ReactNode }) => <div className="proof">{p.c
 /** An aside. Sits in the margin on wide screens, inline on narrow ones. */
 export function Aside({ children }: { children: ReactNode }) {
   return (
-    <aside className="my-7 border-l border-border py-1 pl-5 text-[0.9375rem] italic text-muted-foreground [&>p:last-child]:mb-0 [&>p]:mb-2 xl:absolute xl:-right-4 xl:w-56 xl:translate-x-full xl:border-l-0 xl:pl-0 xl:not-italic">
+    <aside className="my-7 py-1 pl-5 text-[0.9375rem] italic text-muted-foreground [&>p:last-child]:mb-0 [&>p]:mb-2 xl:absolute xl:-right-4 xl:w-56 xl:translate-x-full xl:pl-0 xl:not-italic">
       {children}
     </aside>
   )
@@ -159,7 +159,7 @@ export const mdxComponents = {
   blockquote: (p: React.ComponentProps<'blockquote'>) => (
     <blockquote
       {...p}
-      className="my-7 border-l border-border pl-5 italic text-muted-foreground"
+      className="my-7 pl-5 italic text-muted-foreground"
     />
   ),
   hr: () => <hr className="my-12 border-border" />,

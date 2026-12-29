@@ -97,8 +97,19 @@ Opening the menu turns the ring square on and slims it to a band the icons ride.
 The magnet switches off then, since the pointer is necessarily
 inside the form.
 
+The hole holds a drift of specks, in the same group as the ring so they tilt with
+it. They circle slowly, twinkle, and part around the pointer.
+
 Icons are Phosphor, duotone at rest and solid under the pointer. Use that library
-for any new icon rather than mixing sets.
+for any new icon rather than mixing sets. They have no plate or circle: the menu
+reports each icon's position through `marks` and the shader thins the ring there.
+
+## Outlines
+
+No outline around a text control (Explore, Search, the theme disc) and no vertical
+rule beside a block or a link. Words carry the control; weight marks the current
+one. The cursor follows suit: on a snap target it becomes a line underneath, never
+a box around it.
 
 ## Home strip
 

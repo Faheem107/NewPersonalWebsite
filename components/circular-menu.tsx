@@ -6,7 +6,9 @@ import {
   animate,
   motion,
   useAnimationFrame,
+  useIsPresent,
   useMotionValue,
+  useSpring,
   useTransform,
   type MotionValue,
   type TargetAndTransition,
@@ -22,10 +24,10 @@ import {
   type Icon,
 } from "@phosphor-icons/react"
 import { Canvas } from "@react-three/fiber"
-import { useHighlight } from "@/lib/motion/pointer"
+import { setCursorVariant } from "@/lib/motion/pointer"
 import ModalShell from "@/components/modal-shell"
 import MusicPlayer from "@/components/music-player"
-import { TorusShader } from "@/components/torus-shader"
+import { MARKS, TorusShader } from "@/components/torus-shader"
 import {
   CAMERA_FOV,
   CAMERA_Z,
@@ -157,6 +159,7 @@ function OrbitItem({
   delay,
   spin,
   clock,
+  marks,
   touch,
   active,
   onActive,
@@ -170,6 +173,7 @@ function OrbitItem({
   delay: number
   spin: MotionValue<number>
   clock: MotionValue<number>
+  marks: React.RefObject<Float32Array>
   touch: boolean
   active: boolean
   onActive: (id: string | null) => void
@@ -178,12 +182,17 @@ function OrbitItem({
   // How far out along its spoke the item has travelled. It leaves from the
   // centre of the form and swings round as it goes, so the ring opens like an
   // iris rather than seven marks appearing where they will end up.
-  const highlight = useHighlight()
+  const present = useIsPresent()
   const reach = useMotionValue(0)
   useEffect(() => {
-    const controls = animate(reach, 1, { type: 'spring', stiffness: 150, damping: 17, delay })
+    // Out on a spring, one after another; home together and without a bounce.
+    const controls = present
+      ? animate(reach, 1, { type: 'spring', stiffness: 120, damping: 16, delay })
+      : animate(reach, 0, { duration: 0.5, ease: [0.5, 0, 0.2, 1] })
     return () => controls.stop()
-  }, [reach, delay])
+  }, [reach, delay, present])
+  // An item can leave from under the pointer, and then no mouseleave fires.
+  useEffect(() => () => setCursorVariant('default'), [])
 
   // Each one rides a slow swell of its own, a few pixels in and out along the
   // spoke and a couple around it, out of step with its neighbours.
@@ -201,6 +210,24 @@ function OrbitItem({
     return Math.sin(angle) * (radius * k + Math.sin(t * 1.3 + phase) * 4 * k)
   })
 
+  // The name sits outside the ring, clear of the points, wherever the item has
+  // got to. Words are wide, so it needs more room at the sides than above.
+  const labelX = useTransform(() => {
+    const c = Math.cos(theta0 + spin.get())
+    // Closer in on a phone, where the longest name would otherwise leave the screen.
+    return c * (touch ? 28 + 20 * Math.abs(c) : 34 + 30 * Math.abs(c))
+  })
+  const labelY = useTransform(() => Math.sin(theta0 + spin.get()) * 38)
+
+  // Tell the shader where the mark is and how much room it wants, in pixels.
+  const room = useSpring(20, { stiffness: 220, damping: 18 })
+  useEffect(() => room.set(active ? 33 : 25), [room, active])
+  useAnimationFrame(() => {
+    marks.current[index * 3] = x.get()
+    marks.current[index * 3 + 1] = y.get()
+    marks.current[index * 3 + 2] = room.get() * scale * Math.min(1, Math.max(0, reach.get()))
+  })
+
   return (
     <motion.button
       // The label is only visible on hover, so without this the orbit is seven
@@ -209,85 +236,67 @@ function OrbitItem({
       // The mark is under 44px, so size-12 is the hit area.
       className="absolute z-[50] flex size-12 cursor-pointer flex-col items-center justify-center gap-0.5"
       style={{ x, y }}
-      initial={{ opacity: 0, scale: 0.3 }}
-      animate={{ opacity: 1, scale: 1 }}
-      exit={{ opacity: 0, scale: 0.3 }}
-      transition={{ type: 'spring', stiffness: 380, damping: 28, delay }}
+      initial={{ opacity: 0, scale: 0.4 }}
+      animate={{
+        opacity: 1,
+        scale: 1,
+        transition: { type: 'spring', stiffness: 260, damping: 24, delay },
+      }}
+      exit={{ opacity: 0, scale: 0.4, transition: { duration: 0.45, ease: [0.5, 0, 0.2, 1] } }}
       onMouseEnter={() => {
         if (touch) return
-        highlight.onMouseEnter()
+        setCursorVariant('hidden')
         onActive(item.id)
       }}
       onMouseLeave={() => {
         if (touch) return
-        highlight.onMouseLeave()
+        setCursorVariant('default')
         onActive(null)
       }}
       onClick={e => onSelect(item, e)}
     >
-      {/* The scale lives on the mark, so the 44px button around it keeps its
-          size at every ring radius.
-
-          The mark sits on a round plate for the same reason every other plate
-          on the site exists: it is over the open ring, which is a dense
-          field of colour, and a bare glyph in either theme's foreground is
-          unreadable against it. Framed field, hairline edge, no shadow. */}
+      {/* The scale lives on the mark, so the button around it keeps its size at
+          every ring radius. The mark has no plate: the shader thins the ring's
+          points out around it instead, which is what `marks` is for. */}
       <motion.span
-        className={`relative flex items-center justify-center rounded-full border p-[10px] backdrop-blur-[2px] transition-colors duration-300 ${
-          active
-            ? 'border-accent bg-background text-accent'
-            : 'border-plate-border bg-background/85 text-foreground/75'
-        }`}
-        animate={{ scale: active ? scale * 1.16 : scale }}
-        transition={{ type: 'spring', stiffness: 380, damping: 24 }}
+        className={`flex transition-colors duration-300 ${active ? 'text-accent' : 'text-foreground/90'}`}
+        animate={{ scale: active ? scale * 1.28 : scale }}
+        transition={{ type: 'spring', stiffness: 320, damping: 20 }}
       >
-        {/* A ring that leaves the plate now and then, each on its own beat, so
-            the orbit is never quite still. Hairline, and gone under the
-            pointer, where the plate's own edge is doing the work. */}
-        {!active && (
-          <motion.span
-            aria-hidden
-            className="pointer-events-none absolute inset-[-1px] rounded-full border border-accent"
-            initial={{ opacity: 0, scale: 1 }}
-            animate={{ opacity: [0, 0.55, 0], scale: [1, 1.12, 1.6] }}
-            transition={{
-              duration: 2.2,
-              times: [0, 0.15, 1],
-              ease: 'easeOut',
-              repeat: Infinity,
-              repeatDelay: 3.4,
-              delay: 0.9 + index * 0.8,
-            }}
-          />
-        )}
-
         <motion.span
-          className="flex"
+          className="grid"
           animate={active ? item.gesture : REST}
           style={
             item.turns
               ? {
                   animation: 'vinyl-spin linear infinite',
-                  animationDuration: active ? '1.3s' : '9s',
+                  animationDuration: '7s',
                 }
               : { transformOrigin: item.id === 'movies' ? '15% 85%' : '50% 50%' }
           }
         >
-          {/* Duotone at rest, solid under the pointer. */}
-          <item.icon size={24} weight={active ? 'fill' : 'duotone'} />
+          {/* Duotone at rest, solid under the pointer, one dissolving into the
+              other. */}
+          <item.icon size={28} weight="duotone" className="col-start-1 row-start-1" />
+          <item.icon
+            size={28}
+            weight="fill"
+            className={`col-start-1 row-start-1 transition-opacity duration-300 ${active ? 'opacity-100' : 'opacity-0'}`}
+          />
         </motion.span>
       </motion.span>
 
       <AnimatePresence>
         {(active || touch) && (
           <motion.span
-            className="caption absolute -bottom-6 whitespace-nowrap text-[9px] text-foreground/80"
-            initial={{ opacity: 0, y: -2 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -2 }}
+            className={`caption pointer-events-none absolute whitespace-nowrap text-foreground/85 ${touch ? 'text-[9px]' : 'text-[10px]'}`}
+            style={{ x: labelX, y: labelY }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
             // Behind the ring's own spring, so the labels settle after the
             // icons have found their places rather than travelling with them.
-            transition={{ duration: 0.16, delay: touch ? delay + 0.3 : 0 }}
+            transition={{ duration: 0.24, delay: touch ? delay + 0.3 : 0 }}
           >
             {item.label}
           </motion.span>
@@ -363,6 +372,8 @@ export default function CircularMenu({ forceOpen = false }: { forceOpen?: boolea
   // The ring's rotation, in radians, advanced on the frame clock. Nothing
   // re-renders as it turns: each item reads it through useTransform.
   const spin = useMotionValue(0)
+  // x, y and clear radius of each mark, in pixels from the centre.
+  const marks = useRef(new Float32Array(MARKS * 3))
   // Seconds the ring has been open for, which the items' own drift runs on.
   const clock = useMotionValue(0)
   useAnimationFrame((_, delta) => {
@@ -448,7 +459,7 @@ export default function CircularMenu({ forceOpen = false }: { forceOpen?: boolea
             resize={{ offsetSize: true }}
             style={{ background: "transparent", width: "100%", height: "100%" }}
           >
-            <TorusShader explode={isExpanded} />
+            <TorusShader explode={isExpanded} marks={marks} />
           </Canvas>
         </div>
 
@@ -465,6 +476,7 @@ export default function CircularMenu({ forceOpen = false }: { forceOpen?: boolea
                 delay={i * 0.05}
                 spin={spin}
                 clock={clock}
+                marks={marks}
                 touch={touch}
                 active={activeItem === item.id}
                 onActive={setActiveItem}

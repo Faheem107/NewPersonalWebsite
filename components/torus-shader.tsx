@@ -4,7 +4,7 @@ import { useRef, useMemo, useEffect } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useTheme } from 'next-themes'
 import * as THREE from 'three'
-import { CAMERA_Z, OPEN_TUBE_RADIUS, TORUS_RADIUS, TUBE_RADIUS } from '@/lib/torus-geometry'
+import { CAMERA_Z, OPEN_TUBE_RADIUS, TORUS_RADIUS, TUBE_RADIUS, pxPerUnit } from '@/lib/torus-geometry'
 
 /** Frame-rate independent exponential smoothing. */
 function approach(current: number, goal: number, dt: number, rate: number) {
@@ -13,12 +13,38 @@ function approach(current: number, goal: number, dt: number, rate: number) {
 
 const clampTilt = (v: number) => Math.max(-0.28, Math.min(0.28, v))
 
-export function TorusShader({ explode = false }: { explode?: boolean }) {
-  const pointsRef = useRef<THREE.Points>(null)
+/** How many icons the ring makes room for. Must match the menu. */
+export const MARKS = 7
+
+/** Specks drifting in the hole. */
+const SPECKS = 520
+/** Gap between the outermost speck and the tube. */
+const SPECK_MARGIN = 0.1
+
+/** Critically damped spring: eases away as well as in, and never overshoots. */
+function spring(s: { x: number; v: number }, goal: number, dt: number, rate: number) {
+  s.v += ((goal - s.x) * rate * rate - 2 * rate * s.v) * dt
+  s.x += s.v * dt
+  return s.x
+}
+
+export function TorusShader({
+  explode = false,
+  marks,
+}: {
+  explode?: boolean
+  /** x, y and clear radius of each icon, in pixels from the centre */
+  marks: React.RefObject<Float32Array>
+}) {
+  const formRef = useRef<THREE.Group>(null)
+  const specksRef = useRef<THREE.ShaderMaterial>(null)
+  const expand = useRef({ x: 0, v: 0 })
   const materialRef = useRef<THREE.ShaderMaterial>(null)
   // A ref, not state: this is written on every pointer move, and a setState
   // there re-renders the whole hero for a value only the shader reads.
   const mouse3D = useRef(new THREE.Vector3(0, 0, -10))
+  // The pointer as the form feels it, a little behind the real one.
+  const pull = useRef(new THREE.Vector3(0, 0, -10))
   const tilt = useRef({ x: 0, y: 0 })
   const { camera, gl } = useThree()
 
@@ -51,23 +77,31 @@ export function TorusShader({ explode = false }: { explode?: boolean }) {
     return { positions, seed }
   }, [])
 
+  // Shared by both materials, and kept for the life of the component: rebuilt
+  // with the theme, they would replay the assembly on every toggle.
+  const uniforms = useMemo(
+    () => ({
+      uTime: { value: 0 },
+      uMouse: { value: new THREE.Vector3(0, 0, -10) },
+      uMagnetStrength: { value: 1.0 },
+      uExpand: { value: 0.0 },
+      uIsDark: { value: 1.0 },
+      uIntro: { value: 0.0 },
+      uCameraZ: { value: CAMERA_Z },
+      // From lib/torus-geometry, so the DOM and the shader cannot drift
+      // apart on what size the shape is.
+      uRadius: { value: TORUS_RADIUS },
+      uTube: { value: TUBE_RADIUS },
+      uOpenTube: { value: OPEN_TUBE_RADIUS },
+      uMarks: { value: Array.from({ length: MARKS }, () => new THREE.Vector3()) },
+    }),
+    [],
+  )
+
   const shaderMaterial = useMemo(
     () =>
       new THREE.ShaderMaterial({
-        uniforms: {
-          uTime: { value: 0 },
-          uMouse: { value: new THREE.Vector3(0, 0, -10) },
-          uMagnetStrength: { value: 1.0 },
-          uExpand: { value: 0.0 },
-          uIsDark: { value: 1.0 },
-          uIntro: { value: 0.0 },
-          uCameraZ: { value: CAMERA_Z },
-          // From lib/torus-geometry, so the DOM and the shader cannot drift
-          // apart on what size the shape is.
-          uRadius: { value: TORUS_RADIUS },
-          uTube: { value: TUBE_RADIUS },
-          uOpenTube: { value: OPEN_TUBE_RADIUS },
-        },
+        uniforms,
         vertexShader: `
           uniform float uTime;
           uniform vec3 uMouse;
@@ -83,6 +117,8 @@ export function TorusShader({ explode = false }: { explode?: boolean }) {
           varying float vExpand;
           varying float vIntro;
           varying float vSwell;
+          varying float vClear;
+          uniform vec3 uMarks[${MARKS}];
 
           void main() {
             // The points circulate: slowly round the ring and faster round the
@@ -156,12 +192,22 @@ export function TorusShader({ explode = false }: { explode?: boolean }) {
             pos = from + (pos - centre) * swell;
 
             vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
+
+            // Thin out around each icon, so it can sit on the ring bare. Taken
+            // on screen, at the depth the icons are measured at.
+            vec2 seen = mvPosition.xy * (cameraPosition.z / -mvPosition.z);
+            vClear = 1.0;
+            for (int i = 0; i < ${MARKS}; i++) {
+              float room = max(uMarks[i].z, 0.001);
+              vClear *= smoothstep(0.72, 1.35, distance(seen, uMarks[i].xy) / room);
+            }
+            vClear = mix(1.0, vClear, uExpand);
             gl_Position = projectionMatrix * mvPosition;
 
             // Finer while they are still a line, since the whole tube is
             // stacked on one circle there.
             float introSize = mix(0.72, 1.0, swell) * (1.0 + back * 0.5);
-            gl_PointSize = mix(2.2 + magneticInfluence * 1.0, 1.7, uExpand) * introSize * (30.0 / -mvPosition.z);
+            gl_PointSize = mix(2.2 + magneticInfluence * 1.0, 1.7, uExpand) * introSize * mix(0.5, 1.0, vClear) * (30.0 / -mvPosition.z);
           }
         `,
         fragmentShader: `
@@ -173,6 +219,7 @@ export function TorusShader({ explode = false }: { explode?: boolean }) {
           varying float vExpand;
           varying float vIntro;
           varying float vSwell;
+          varying float vClear;
 
           const float TAU = 6.28318530718;
 
@@ -260,7 +307,7 @@ export function TorusShader({ explode = false }: { explode?: boolean }) {
             // they are a line: every point of the tube sits on one circle then,
             // and at full strength that sums to a white ring.
             finalColor += vec3(0.22, 0.36, 0.58) * (1.0 - vSwell) * 0.3;
-            alpha *= front;
+            alpha *= front * vClear;
             alpha *= smoothstep(0.0, 0.7, vIntro) * mix(0.3, 1.0, vSwell);
 
             gl_FragColor = vec4(finalColor, alpha);
@@ -270,7 +317,99 @@ export function TorusShader({ explode = false }: { explode?: boolean }) {
         depthWrite: false,
         blending: THREE.AdditiveBlending,
       }),
-    [isDark],
+    [uniforms],
+  )
+
+  const specks = useMemo(() => {
+    const place = new Float32Array(SPECKS * 3)
+    const seed = new Float32Array(SPECKS)
+    for (let i = 0; i < SPECKS; i++) {
+      // Square root, or they crowd the centre.
+      place[i * 3] = Math.sqrt(Math.random())
+      place[i * 3 + 1] = Math.random() * Math.PI * 2
+      place[i * 3 + 2] = Math.random() * 2 - 1
+      seed[i] = Math.random()
+    }
+    return { place, seed }
+  }, [])
+
+  const speckMaterial = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        uniforms,
+        // `position` here is polar: distance out as a share of the hole, angle,
+        // and height.
+        vertexShader: `
+          uniform float uTime;
+          uniform vec3 uMouse;
+          uniform float uMagnetStrength;
+          uniform float uExpand;
+          uniform float uIntro;
+          uniform float uRadius;
+          uniform float uTube;
+          uniform float uOpenTube;
+          attribute float seed;
+          varying float vGlow;
+          varying float vSeed;
+
+          void main() {
+            float hole = uRadius - mix(uTube, uOpenTube, uExpand) - ${SPECK_MARGIN.toFixed(2)};
+            float settle = smoothstep(0.5, 1.0, uIntro - seed * 0.12);
+
+            // They come off the ring and drift in, then circle, the inner ones
+            // faster. Opening the menu carries them round and outward with it.
+            float out_ = mix(1.0, position.x, settle);
+            out_ += 0.03 * sin(uTime * (0.3 + seed * 0.5) + seed * 60.0) * (1.0 - out_);
+            float angle = position.y
+              + uTime * mix(0.20, 0.05, position.x)
+              + uExpand * mix(1.6, 0.5, position.x);
+            float height = position.z * 0.55 * sqrt(max(0.0, 1.0 - out_ * out_))
+              + 0.06 * sin(uTime * 0.6 + seed * 30.0);
+
+            vec4 world = modelMatrix * vec4(
+              cos(angle) * out_ * hole, sin(angle) * out_ * hole, height, 1.0);
+
+            // The pointer parts them, gently.
+            vec2 away = world.xy - uMouse.xy;
+            float near = 1.0 - smoothstep(0.0, 0.9, length(away));
+            world.xy += normalize(away + 0.0001) * near * near * 0.28 * uMagnetStrength;
+
+            // Each brightens and dims on its own beat.
+            float twinkle = 0.5 + 0.5 * sin(uTime * (0.7 + seed * 1.6) + seed * 90.0);
+            vGlow = settle * mix(0.35, 1.0, twinkle);
+            vSeed = seed;
+
+            vec4 mv = viewMatrix * world;
+            gl_Position = projectionMatrix * mv;
+            // Mostly fine dust, with a few larger ones.
+            gl_PointSize = mix(1.1, 2.9, pow(fract(seed * 7.31), 3.0)) * (30.0 / -mv.z);
+          }
+        `,
+        fragmentShader: `
+          uniform float uIsDark;
+          varying float vGlow;
+          varying float vSeed;
+
+          void main() {
+            float d = length(gl_PointCoord - 0.5);
+            if (d > 0.5) discard;
+
+            // The ring's own blue and violet, and copper for about one in seven.
+            float pick = fract(vSeed * 13.7);
+            vec3 cool = uIsDark > 0.5
+              ? mix(vec3(0.42, 0.74, 0.95), vec3(0.62, 0.60, 0.98), pick)
+              : mix(vec3(0.03, 0.30, 0.50), vec3(0.25, 0.20, 0.57), pick);
+            vec3 warm = uIsDark > 0.5 ? vec3(0.95, 0.62, 0.45) : vec3(0.62, 0.29, 0.16);
+            vec3 color = pick > 0.86 ? warm : cool;
+
+            gl_FragColor = vec4(color, smoothstep(0.5, 0.2, d) * vGlow * 0.9);
+          }
+        `,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      }),
+    [uniforms],
   )
 
   useEffect(() => {
@@ -294,7 +433,7 @@ export function TorusShader({ explode = false }: { explode?: boolean }) {
   }, [camera, gl])
 
   useFrame((state, delta) => {
-    if (!pointsRef.current || !materialRef.current) return
+    if (!formRef.current || !materialRef.current) return
 
     const u = materialRef.current.uniforms
     const t = state.clock.elapsedTime
@@ -314,18 +453,30 @@ export function TorusShader({ explode = false }: { explode?: boolean }) {
     const lean = explode ? 0.03 : 0.12
     tilt.current.x = approach(tilt.current.x, -mouse3D.current.y * lean, dt, 2.2)
     tilt.current.y = approach(tilt.current.y, mouse3D.current.x * lean, dt, 2.2)
-    pointsRef.current.rotation.x = (-0.72 + Math.sin(t * 0.23) * 0.12) * pose + clampTilt(tilt.current.x)
-    pointsRef.current.rotation.y = (0.34 + Math.sin(t * 0.17) * 0.2) * pose + clampTilt(tilt.current.y)
-    pointsRef.current.rotation.z = Math.sin(t * 0.13) * 0.12
-    pointsRef.current.position.y = Math.sin(t * 0.42) * 0.09
+    formRef.current.rotation.x = (-0.72 + Math.sin(t * 0.23) * 0.12) * pose + clampTilt(tilt.current.x)
+    formRef.current.rotation.y = (0.34 + Math.sin(t * 0.17) * 0.2) * pose + clampTilt(tilt.current.y)
+    formRef.current.rotation.z = Math.sin(t * 0.13) * 0.12
+    formRef.current.position.y = Math.sin(t * 0.42) * 0.09
 
     u.uTime.value = t
-    u.uMouse.value.copy(mouse3D.current)
+    pull.current.lerp(mouse3D.current, 1 - Math.exp(-dt * 7))
+    u.uMouse.value.copy(pull.current)
     u.uIsDark.value = isDark ? 1.0 : 0.0
 
-    materialRef.current.blending = isDark ? THREE.AdditiveBlending : THREE.NormalBlending
+    const blending = isDark ? THREE.AdditiveBlending : THREE.NormalBlending
+    materialRef.current.blending = blending
+    if (specksRef.current) specksRef.current.blending = blending
 
-    u.uExpand.value = approach(u.uExpand.value, explode ? 1.0 : 0.0, dt, 3.2)
+    const unit = pxPerUnit(state.size.width)
+    for (let i = 0; i < MARKS; i++) {
+      u.uMarks.value[i].set(
+        marks.current[i * 3] / unit,
+        -marks.current[i * 3 + 1] / unit,
+        marks.current[i * 3 + 2] / unit,
+      )
+    }
+
+    u.uExpand.value = spring(expand.current, explode ? 1 : 0, dt, 5.2)
 
     // The magnet switches off once the menu is open: the pointer is
     // necessarily inside the form whenever the icons are showing, and at full
@@ -334,12 +485,22 @@ export function TorusShader({ explode = false }: { explode?: boolean }) {
   })
 
   return (
-    <points ref={pointsRef}>
-      <bufferGeometry>
-        <bufferAttribute attach="attributes-position" args={[positions, 3]} />
-        <bufferAttribute attach="attributes-seed" args={[seed, 1]} />
-      </bufferGeometry>
-      <primitive object={shaderMaterial} ref={materialRef} attach="material" />
-    </points>
+    <group ref={formRef}>
+      <points>
+        <bufferGeometry>
+          <bufferAttribute attach="attributes-position" args={[positions, 3]} />
+          <bufferAttribute attach="attributes-seed" args={[seed, 1]} />
+        </bufferGeometry>
+        <primitive object={shaderMaterial} ref={materialRef} attach="material" />
+      </points>
+      {/* Not culled: its positions are polar, so its bounds mean nothing. */}
+      <points frustumCulled={false}>
+        <bufferGeometry>
+          <bufferAttribute attach="attributes-position" args={[specks.place, 3]} />
+          <bufferAttribute attach="attributes-seed" args={[specks.seed, 1]} />
+        </bufferGeometry>
+        <primitive object={speckMaterial} ref={specksRef} attach="material" />
+      </points>
+    </group>
   )
 }

@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { motion } from 'motion/react'
 import { useIsomorphicLayoutEffect } from '@/lib/motion/layout-effect'
-import { useScrollLock } from '@/lib/motion/scroll-lock'
+import { scrollLockedBy, useScrollLock } from '@/lib/motion/scroll-lock'
 
 export type Photo = {
   id: string
@@ -209,8 +209,35 @@ export default function PhotoViewer({
     return () => opener?.focus?.({ preventScroll: true })
   }, [])
 
+  /** Send the picture back to its own place in the grid, and close. */
+  const close = () => {
+    const { id } = photos[current.current]
+    const frame = track.current?.querySelector<HTMLElement>(`[data-frame="${id}"]`)
+    const tile = document.querySelector<HTMLElement>(`[data-tile="${id}"]`)
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (frame && tile && !still) {
+      let to = tile.getBoundingClientRect()
+      // Leafed on past what is on the page: bring its row into view first.
+      if (to.bottom < 0 || to.top > window.innerHeight) {
+        scrollLockedBy(to.top + to.height / 2 - window.innerHeight / 2)
+        to = tile.getBoundingClientRect()
+      }
+      const at = frame.getBoundingClientRect()
+      frame.animate(
+        [
+          { transform: 'none' },
+          {
+            transform: `translate(${to.left - at.left}px, ${to.top - at.top}px) scale(${to.width / at.width})`,
+          },
+        ],
+        { duration: 380, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' },
+      )
+    }
+    onClose()
+  }
+
   const onKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Escape') onClose()
+    if (e.key === 'Escape') close()
     else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') step(1)
     else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') step(-1)
     else if (e.key === 'Tab') {
@@ -242,7 +269,7 @@ export default function PhotoViewer({
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      transition={{ duration: 0.25, ease: 'easeOut' }}
+      transition={{ duration: 0.34, ease: 'easeOut' }}
     >
       <div
         ref={track}
@@ -258,7 +285,7 @@ export default function PhotoViewer({
               aria-hidden={distance !== 0}
               className="flex h-full w-full shrink-0 snap-center snap-always items-center justify-center"
               // The margin around a picture closes; the picture does not.
-              onClick={e => e.target === e.currentTarget && onClose()}
+              onClick={e => e.target === e.currentTarget && close()}
             >
               {distance <= 2 && <Slide photo={photo} distance={distance} />}
             </div>
@@ -267,7 +294,7 @@ export default function PhotoViewer({
       </div>
 
       <button
-        onClick={onClose}
+        onClick={close}
         className="caption absolute right-3 flex min-h-11 items-center px-3 transition-colors hover:text-foreground md:right-7"
         style={{ top: 'calc(env(safe-area-inset-top) + 0.375rem)' }}
       >

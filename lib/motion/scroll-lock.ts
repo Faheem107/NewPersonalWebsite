@@ -61,6 +61,14 @@ function unlock() {
   lenis?.start()
 }
 
+/** Moves the page underneath an open overlay, which is where it reopens. */
+export function scrollLockedBy(dy: number) {
+  if (!locks) return
+  const max = document.body.scrollHeight - window.innerHeight
+  savedY = Math.max(0, Math.min(max, savedY + dy))
+  document.body.style.top = `${-savedY}px`
+}
+
 /** Locks the page while `active`, and always releases on unmount. */
 export function useScrollLock(active: boolean) {
   useEffect(() => {

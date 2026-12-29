@@ -25,10 +25,10 @@ export default function ThemeToggle() {
     <button
       {...stick}
       onClick={() => setTheme(isDark ? 'light' : 'dark')}
-      className="grid size-8 place-items-center rounded-full border border-border transition-colors hover:border-foreground/40"
+      className="grid size-8 place-items-center"
       aria-label={`Switch to ${isDark ? 'light' : 'dark'} theme`}
     >
-      <svg viewBox="0 0 24 24" className="size-4" aria-hidden>
+      <svg viewBox="0 0 24 24" className="size-[1.125rem]" aria-hidden>
         <circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" strokeWidth="1.5" />
         <motion.path
           d="M12 4 A8 8 0 0 0 12 20 Z"

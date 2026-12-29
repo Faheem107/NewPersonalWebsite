@@ -54,7 +54,7 @@ function SearchButton() {
       onClick={() => window.dispatchEvent(new Event('open-site-search'))}
       aria-label="Search the site"
       aria-keyshortcuts="Meta+K Control+K"
-      className="caption flex items-center rounded-full border border-border px-3 py-1 transition-colors hover:border-foreground/40 hover:text-foreground"
+      className="caption flex min-h-8 items-center transition-colors hover:text-foreground"
     >
       Search
     </button>
@@ -101,14 +101,6 @@ function MobileNavItem({
           active ? 'text-foreground' : 'text-muted-foreground'
         }`}
       >
-        {/* A rule in the margin marks the current page. The desktop nav uses
-            weight for this, which is invisible at display sizes. */}
-        <span
-          aria-hidden
-          className={`mr-3 h-6 w-px shrink-0 transition-colors ${
-            active ? 'bg-accent' : 'bg-transparent'
-          }`}
-        />
         {label}
       </Link>
     </motion.div>
@@ -225,9 +217,6 @@ export default function SiteChrome() {
                   }}
                   className="flex min-h-12 items-center font-display text-3xl tracking-tight text-muted-foreground"
                 >
-                  {/* Matches the rule the links reserve, so the column of
-                      labels lines up whichever one is current. */}
-                  <span aria-hidden className="mr-3 w-px shrink-0" />
                   search
                 </button>
               </motion.div>

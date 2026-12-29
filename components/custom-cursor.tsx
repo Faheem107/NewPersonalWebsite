@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef } from 'react'
-import { getCursorState, targetRadius, usePointer } from '@/lib/motion/pointer'
+import { getCursorState, usePointer } from '@/lib/motion/pointer'
 
 /**
  * The pointer. One rAF loop writing transforms straight to the DOM: nothing
@@ -25,6 +25,8 @@ const SHAPES = {
   highlight: { w: 34, h: 34, r: 999, fill: 0, ring: 1 },
   // an I-beam substitute over prose, since cursor:none removes the real one
   text: { w: 2, h: 22, r: 1, fill: 1, ring: 0 },
+  // gone, over a control that answers the pointer itself
+  hidden: { w: 0, h: 0, r: 999, fill: 1, ring: 0 },
 } satisfies Record<string, Shape>
 
 /** Frame-rate independent exponential smoothing. */
@@ -71,16 +73,20 @@ export default function CustomCursor() {
         // scrolling, resizing and layout shifts underneath it.
         const rect = state.target.getBoundingClientRect()
         goalX = rect.left + rect.width / 2
-        goalY = rect.top + rect.height / 2
+        // Close under the words, even where the control is padded for touch.
+        goalY = Math.min(rect.bottom + 5, rect.top + rect.height / 2 + 14)
         shape = {
-          w: rect.width + 16,
-          h: rect.height + 12,
-          r: targetRadius(state.target) + 7,
-          fill: 0,
-          ring: 1,
+          // A line under the control, never a box around it.
+          w: rect.width,
+          h: 2,
+          r: 1,
+          fill: 1,
+          ring: 0,
         }
       } else if (state.variant === 'highlight') {
         shape = SHAPES.highlight
+      } else if (state.variant === 'hidden') {
+        shape = SHAPES.hidden
       } else if (state.variant === 'text') {
         shape = SHAPES.text
       }
@@ -91,7 +97,7 @@ export default function CustomCursor() {
       h = approach(h, shape.h, dt, 20)
       r = approach(r, shape.r, dt, 20)
       fill = approach(fill, shape.fill, dt, 18)
-      opacity = approach(opacity, state.inside ? 1 : 0, dt, 14)
+      opacity = approach(opacity, state.inside && state.variant !== 'hidden' ? 1 : 0, dt, 14)
 
       root.style.transform = `translate3d(${x}px, ${y}px, 0)`
       root.style.opacity = String(opacity)

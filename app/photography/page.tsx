@@ -83,6 +83,7 @@ function FilterLink({
 
 /** One picture. `share` is the part of the row's width it takes from md up. */
 function Tile({
+  id,
   imageUrl,
   ratio,
   share,
@@ -90,6 +91,8 @@ function Tile({
   label,
   onOpen,
 }: {
+  /** Lets the viewer find the tile again on closing. */
+  id?: string
   imageUrl: string
   ratio: number
   share: number
@@ -104,6 +107,7 @@ function Tile({
       {...highlight}
       type="button"
       aria-label={label}
+      data-tile={id}
       onClick={e => onOpen(e.currentTarget.getBoundingClientRect())}
       className="photo-tile block w-full overflow-hidden bg-secondary md:w-auto md:[flex:var(--ratio)_1_0%]"
       style={{ aspectRatio: ratio, '--ratio': ratio } as React.CSSProperties}
@@ -177,6 +181,7 @@ export default function PhotographyPage() {
                       {photos.map(photo => (
                         <Tile
                           key={photo.id}
+                          id={photo.id}
                           imageUrl={photo.imageUrl}
                           ratio={photo.ratio}
                           share={photo.ratio / span}

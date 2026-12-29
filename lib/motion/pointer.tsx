@@ -2,7 +2,7 @@
 
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react'
 
-export type CursorVariant = 'default' | 'highlight' | 'stuck' | 'text'
+export type CursorVariant = 'default' | 'highlight' | 'stuck' | 'text' | 'hidden'
 
 /**
  * Pointer state for the custom cursor.
@@ -53,24 +53,6 @@ export function setCursorTarget(el: HTMLElement | null) {
   store.variant = el ? 'stuck' : 'default'
 }
 
-/**
- * Corner radius of a stick target. getComputedStyle forces a style recalc, so
- * elements can declare it with data-cursor-radius; otherwise measure once.
- */
-const radiusCache = new WeakMap<HTMLElement, number>()
-
-export function targetRadius(el: HTMLElement): number {
-  const declared = el.dataset.cursorRadius
-  if (declared) return Number(declared) || 8
-
-  const cached = radiusCache.get(el)
-  if (cached !== undefined) return cached
-
-  const measured = parseFloat(getComputedStyle(el).borderRadius) || 8
-  radiusCache.set(el, measured)
-  return measured
-}
-
 /** Whether the pointer is over something that should read as text. */
 const TEXT_SELECTOR = 'p, li, blockquote, h1, h2, h3, h4, .notes-prose, [data-cursor="text"]'
 
@@ -114,9 +96,9 @@ export function PointerProvider({ children }: { children: React.ReactNode }) {
     }
 
     // Resolved on pointerover, which fires once per element crossed rather
-    // than per frame. Stuck and highlight are explicit and win over this.
+    // than per frame. The others are explicit and win over this.
     const onOver = (e: Event) => {
-      if (store.variant === 'stuck' || store.variant === 'highlight') return
+      if (store.variant !== 'default' && store.variant !== 'text') return
       const target = e.target as HTMLElement | null
       const isText = target?.closest?.(TEXT_SELECTOR) != null
       setCursorVariant(isText ? 'text' : 'default')
@@ -144,7 +126,7 @@ export function usePointer() {
 }
 
 /**
- * Makes an element a snap target: the cursor takes its shape on enter and
+ * Makes an element a snap target: the cursor becomes a line under it and
  * releases on leave. Isolated controls only. A dense list wants useHighlight,
  * since snapping between neighbours a few pixels apart is jitter.
  */

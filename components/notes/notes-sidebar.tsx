@@ -36,7 +36,7 @@ function SubjectGroup({
         {subject.number} {subject.title}
       </Link>
 
-      <ul className="flex flex-col border-l border-border">
+      <ul className="flex flex-col">
         {subject.topics.map(topic => {
           const href = `/notes/${subject.slug}/${topic.slug}`
           const active = pathname === href
@@ -83,7 +83,7 @@ function TopicLink({
       onClick={onNavigate}
       data-active={active}
       aria-current={active ? 'page' : undefined}
-      className="wght-link -ml-px grid grid-cols-[1.75rem_1fr] border-l border-transparent py-1 pl-3 text-[0.875rem] leading-snug data-[active=true]:border-foreground"
+      className="wght-link grid grid-cols-[1.75rem_1fr] py-1 text-[0.875rem] leading-snug"
     >
       <span className="tabular-nums">{number}</span>
       <span>{children}</span>
@@ -133,12 +133,12 @@ export default function NotesSidebar({ subjects }: { subjects: Subject[] }) {
         ))}
       </nav>
 
-      {/* Narrow screens: a control in the flow, and a drawer. Both pills clear
+      {/* Narrow screens: a control in the flow, and a drawer. Both buttons clear
           the home indicator, which bottom-6 alone sits underneath. */}
       <button
         onClick={() => setOpen(true)}
         aria-expanded={open}
-        className="caption fixed left-1/2 z-40 -translate-x-1/2 rounded-full border border-border bg-background/90 px-4 py-3 backdrop-blur-sm lg:hidden"
+        className="caption fixed left-1/2 z-40 -translate-x-1/2 rounded-full bg-background/95 px-4 py-3 backdrop-blur-sm lg:hidden"
         style={{ bottom: 'calc(env(safe-area-inset-bottom) + 1rem)' }}
       >
         Contents
@@ -176,7 +176,7 @@ export default function NotesSidebar({ subjects }: { subjects: Subject[] }) {
 
             <button
               onClick={() => setOpen(false)}
-              className="caption fixed left-1/2 -translate-x-1/2 rounded-full border border-border bg-background/90 px-4 py-3 backdrop-blur-sm"
+              className="caption fixed left-1/2 -translate-x-1/2 rounded-full bg-background/95 px-4 py-3 backdrop-blur-sm"
               style={{ bottom: 'calc(env(safe-area-inset-bottom) + 1rem)' }}
             >
               Close
