@@ -470,6 +470,10 @@ export default function Backdrop({
 
     let raf = 0
     let last = performance.now()
+    // Scrolling stirs the field: it runs faster while the page moves and eases
+    // back. Time only, never position, so the edges stay covered.
+    let lastY = window.scrollY
+    let stir = 0
 
     const draw = (now: number) => {
       raf = requestAnimationFrame(draw)
@@ -477,7 +481,11 @@ export default function Backdrop({
       last = now
       if (!visible) return
 
-      state.time += dt
+      const y = window.scrollY
+      const speed = dt > 0 ? Math.abs(y - lastY) / dt : 0
+      lastY = y
+      stir += (Math.min(speed / 700, 3) - stir) * (1 - Math.exp(-dt * 5))
+      state.time += dt * (1 + stir)
       if (state.reveal < 1) state.reveal = Math.min(1, state.reveal + dt / 1.6)
 
       resize()

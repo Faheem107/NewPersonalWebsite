@@ -11,9 +11,18 @@ import {
   type MotionValue,
   type TargetAndTransition,
 } from "motion/react"
-import { Linkedin, Instagram, Github, Mail } from "lucide-react"
-import { BookOpen, Disc3, Clapperboard } from "lucide-react"
+import {
+  BookOpenText,
+  EnvelopeSimple,
+  FilmSlate,
+  GithubLogo,
+  InstagramLogo,
+  LinkedinLogo,
+  VinylRecord,
+  type Icon,
+} from "@phosphor-icons/react"
 import { Canvas } from "@react-three/fiber"
+import { useHighlight } from "@/lib/motion/pointer"
 import ModalShell from "@/components/modal-shell"
 import MusicPlayer from "@/components/music-player"
 import { TorusShader } from "@/components/torus-shader"
@@ -57,7 +66,7 @@ const MOVIES = [
 type MenuItem = {
   id: string
   label: string
-  icon?: React.ReactNode
+  icon: Icon
   href?: string
   modal?: "vinyl" | "books" | "movies"
   /** What the glyph itself does under the pointer. One gesture each. */
@@ -78,13 +87,13 @@ const GESTURES = {
 } satisfies Record<string, TargetAndTransition>
 
 const MENU_ITEMS: MenuItem[] = [
-  { id: "music",    label: "Music",    icon: <Disc3 size={20} strokeWidth={1.6} />,        modal: "vinyl", gesture: GESTURES.none, turns: true },
-  { id: "books",    label: "Books",    icon: <BookOpen size={20} strokeWidth={1.6} />,     modal: "books", gesture: GESTURES.open },
-  { id: "movies",   label: "Movies",   icon: <Clapperboard size={20} strokeWidth={1.6} />, modal: "movies", gesture: GESTURES.clap },
-  { id: "linkedin", label: "LinkedIn", icon: <Linkedin size={20} strokeWidth={1.6} />,     href: "https://www.linkedin.com/in/mohammed-faheem-33bb49295/", gesture: GESTURES.nod },
-  { id: "instagram",label: "Instagram",icon: <Instagram size={20} strokeWidth={1.6} />,    href: "https://www.instagram.com/faheemmmm._/", gesture: GESTURES.nod },
-  { id: "github",   label: "GitHub",   icon: <Github size={20} strokeWidth={1.6} />,       href: "https://github.com/Faheem107", gesture: GESTURES.nod },
-  { id: "email",    label: "Email",    icon: <Mail size={20} strokeWidth={1.6} />,         href: "mailto:mj3398@nyu.edu", gesture: GESTURES.send },
+  { id: "music",    label: "Music",    icon: VinylRecord,        modal: "vinyl", gesture: GESTURES.none, turns: true },
+  { id: "books",    label: "Books",    icon: BookOpenText,     modal: "books", gesture: GESTURES.open },
+  { id: "movies",   label: "Movies",   icon: FilmSlate, modal: "movies", gesture: GESTURES.clap },
+  { id: "linkedin", label: "LinkedIn", icon: LinkedinLogo,     href: "https://www.linkedin.com/in/mohammed-faheem-33bb49295/", gesture: GESTURES.nod },
+  { id: "instagram",label: "Instagram",icon: InstagramLogo,    href: "https://www.instagram.com/faheemmmm._/", gesture: GESTURES.nod },
+  { id: "github",   label: "GitHub",   icon: GithubLogo,       href: "https://github.com/Faheem107", gesture: GESTURES.nod },
+  { id: "email",    label: "Email",    icon: EnvelopeSimple,         href: "mailto:mj3398@nyu.edu", gesture: GESTURES.send },
 ]
 
 // Books and films
@@ -169,6 +178,7 @@ function OrbitItem({
   // How far out along its spoke the item has travelled. It leaves from the
   // centre of the form and swings round as it goes, so the ring opens like an
   // iris rather than seven marks appearing where they will end up.
+  const highlight = useHighlight()
   const reach = useMotionValue(0)
   useEffect(() => {
     const controls = animate(reach, 1, { type: 'spring', stiffness: 150, damping: 17, delay })
@@ -196,26 +206,34 @@ function OrbitItem({
       // The label is only visible on hover, so without this the orbit is seven
       // unnamed buttons to a screen reader.
       aria-label={item.label}
-      // The mark is under 44px, so size-11 is the hit area.
-      className="absolute z-[50] flex size-11 cursor-pointer flex-col items-center justify-center gap-0.5"
+      // The mark is under 44px, so size-12 is the hit area.
+      className="absolute z-[50] flex size-12 cursor-pointer flex-col items-center justify-center gap-0.5"
       style={{ x, y }}
       initial={{ opacity: 0, scale: 0.3 }}
       animate={{ opacity: 1, scale: 1 }}
       exit={{ opacity: 0, scale: 0.3 }}
       transition={{ type: 'spring', stiffness: 380, damping: 28, delay }}
-      onMouseEnter={() => !touch && onActive(item.id)}
-      onMouseLeave={() => !touch && onActive(null)}
+      onMouseEnter={() => {
+        if (touch) return
+        highlight.onMouseEnter()
+        onActive(item.id)
+      }}
+      onMouseLeave={() => {
+        if (touch) return
+        highlight.onMouseLeave()
+        onActive(null)
+      }}
       onClick={e => onSelect(item, e)}
     >
       {/* The scale lives on the mark, so the 44px button around it keeps its
           size at every ring radius.
 
           The mark sits on a round plate for the same reason every other plate
-          on the site exists: it is over the expanded ball, which is a dense
+          on the site exists: it is over the open ring, which is a dense
           field of colour, and a bare glyph in either theme's foreground is
           unreadable against it. Framed field, hairline edge, no shadow. */}
       <motion.span
-        className={`relative flex items-center justify-center rounded-full border p-[9px] backdrop-blur-[2px] transition-colors duration-300 ${
+        className={`relative flex items-center justify-center rounded-full border p-[10px] backdrop-blur-[2px] transition-colors duration-300 ${
           active
             ? 'border-accent bg-background text-accent'
             : 'border-plate-border bg-background/85 text-foreground/75'
@@ -255,7 +273,8 @@ function OrbitItem({
               : { transformOrigin: item.id === 'movies' ? '15% 85%' : '50% 50%' }
           }
         >
-          {item.icon}
+          {/* Duotone at rest, solid under the pointer. */}
+          <item.icon size={24} weight={active ? 'fill' : 'duotone'} />
         </motion.span>
       </motion.span>
 
@@ -352,9 +371,6 @@ export default function CircularMenu({ forceOpen = false }: { forceOpen?: boolea
     spin.set(spin.get() + (ORBIT_SPEED * Math.PI) / 180 * dt)
     clock.set(clock.get() + dt)
   })
-  // The line the items ride, turning the other way.
-  const trackTurn = useTransform(spin, s => (-s * 180) / Math.PI * 2.5)
-
   // Escape is handled by ModalShell, which only listens while a modal is open.
   const handleClick = useCallback((item: MenuItem, e: React.MouseEvent) => {
     // Or the container's own click fires and closes the menu.
@@ -437,18 +453,6 @@ export default function CircularMenu({ forceOpen = false }: { forceOpen?: boolea
         </div>
 
         <AnimatePresence>
-          {isExpanded && (
-            <motion.span
-              key="track"
-              aria-hidden
-              className="pointer-events-none absolute z-[45] rounded-full border border-dashed border-foreground/20"
-              style={{ width: RADIUS * 2, height: RADIUS * 2, rotate: trackTurn }}
-              initial={{ opacity: 0, scale: 0.4 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.7 }}
-              transition={{ type: 'spring', stiffness: 150, damping: 20 }}
-            />
-          )}
           {isExpanded &&
             MENU_ITEMS.map((item, i) => (
               <OrbitItem

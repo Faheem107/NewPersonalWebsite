@@ -29,9 +29,18 @@ function NavLink({ href, label, onClick }: { href: string; label: string; onClic
       onClick={onClick}
       aria-current={active ? 'page' : undefined}
       data-active={active}
-      className="wght-link text-[0.9375rem] tracking-tight"
+      className="wght-link relative text-[0.9375rem] tracking-tight"
     >
       {label}
+      {/* One marker shared by every link, so it slides to the new page. */}
+      {active && (
+        <motion.span
+          aria-hidden
+          layoutId="nav-marker"
+          className="absolute inset-x-0 -bottom-1.5 h-px bg-accent"
+          transition={{ type: 'spring', stiffness: 380, damping: 34 }}
+        />
+      )}
     </Link>
   )
 }

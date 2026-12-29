@@ -63,7 +63,11 @@ function Slide({ photo, distance }: { photo: Photo; distance: number }) {
   const width = `min(94vw, calc((100dvh - ${RAILS}) * ${photo.ratio}))`
 
   return (
-    <div className="relative overflow-hidden bg-secondary" style={{ width, aspectRatio: photo.ratio }}>
+    <div
+      data-frame={photo.id}
+      className="relative origin-top-left overflow-hidden bg-secondary"
+      style={{ width, aspectRatio: photo.ratio }}
+    >
       {/* The grid's copy, usually cached already, under the sharp one. */}
       <img
         src={sized(photo.imageUrl, 600)}
@@ -95,10 +99,13 @@ function Slide({ photo, distance }: { photo: Photo; distance: number }) {
 export default function PhotoViewer({
   photos,
   start,
+  from,
   onClose,
 }: {
   photos: Photo[]
   start: number
+  /** Where the picture was in the grid, so it can grow out of its own place. */
+  from?: DOMRect
   onClose: () => void
 }) {
   const [index, setIndex] = useState(start)
@@ -176,6 +183,25 @@ export default function PhotoViewer({
       el.removeEventListener('wheel', onWheel)
     }
   }, [step])
+
+  useIsomorphicLayoutEffect(() => {
+    const frame = track.current?.querySelector<HTMLElement>(`[data-frame="${photos[start].id}"]`)
+    if (!from || !frame) return
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const to = frame.getBoundingClientRect()
+    const grow = frame.animate(
+      [
+        {
+          transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width})`,
+        },
+        { transform: 'none' },
+      ],
+      { duration: 460, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+    )
+    return () => grow.cancel()
+    // Once, on opening.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null

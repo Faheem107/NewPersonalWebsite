@@ -89,8 +89,21 @@ has an edge.
 The `Canvas` keeps `resize={{ offsetSize: true }}` so an ancestor's transform
 cannot size it, and `dpr={[1, 2]}` so a phone does not render at 3x.
 
-The magnet winds down to almost nothing while the menu is open, since the pointer
-is necessarily inside the form whenever the icons are showing.
+The form holds a three-quarter pose and only sways. Never let a rotation
+accumulate: side-on it stops reading as a ring and the points stack to white. The
+movement is in the surface, where points wind round the ring and the tube.
+
+Opening the menu turns the ring square on and slims it to a band the icons ride.
+The magnet switches off then, since the pointer is necessarily
+inside the form.
+
+Icons are Phosphor, duotone at rest and solid under the pointer. Use that library
+for any new icon rather than mixing sets.
+
+## Home strip
+
+`components/lately.tsx` shows the newest photographs, note and thought, all read
+from the content at build. Never hand-write what is in it.
 
 ## Music player
 

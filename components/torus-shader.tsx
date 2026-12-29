@@ -4,12 +4,14 @@ import { useRef, useMemo, useEffect } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useTheme } from 'next-themes'
 import * as THREE from 'three'
-import { CAMERA_Z, SPHERE_RADIUS, TORUS_RADIUS, TUBE_RADIUS } from '@/lib/torus-geometry'
+import { CAMERA_Z, OPEN_TUBE_RADIUS, TORUS_RADIUS, TUBE_RADIUS } from '@/lib/torus-geometry'
 
 /** Frame-rate independent exponential smoothing. */
 function approach(current: number, goal: number, dt: number, rate: number) {
   return current + (goal - current) * (1 - Math.exp(-dt * rate))
 }
+
+const clampTilt = (v: number) => Math.max(-0.28, Math.min(0.28, v))
 
 export function TorusShader({ explode = false }: { explode?: boolean }) {
   const pointsRef = useRef<THREE.Points>(null)
@@ -17,6 +19,7 @@ export function TorusShader({ explode = false }: { explode?: boolean }) {
   // A ref, not state: this is written on every pointer move, and a setState
   // there re-renders the whole hero for a value only the shader reads.
   const mouse3D = useRef(new THREE.Vector3(0, 0, -10))
+  const tilt = useRef({ x: 0, y: 0 })
   const { camera, gl } = useThree()
 
   const { resolvedTheme } = useTheme()
@@ -62,7 +65,8 @@ export function TorusShader({ explode = false }: { explode?: boolean }) {
           // From lib/torus-geometry, so the DOM and the shader cannot drift
           // apart on what size the shape is.
           uRadius: { value: TORUS_RADIUS },
-          uSphereRadius: { value: SPHERE_RADIUS },
+          uTube: { value: TUBE_RADIUS },
+          uOpenTube: { value: OPEN_TUBE_RADIUS },
         },
         vertexShader: `
           uniform float uTime;
@@ -71,7 +75,8 @@ export function TorusShader({ explode = false }: { explode?: boolean }) {
           uniform float uExpand;
           uniform float uIntro;
           uniform float uRadius;
-          uniform float uSphereRadius;
+          uniform float uTube;
+          uniform float uOpenTube;
           attribute float seed;
           varying vec3 vWorldPosition;
           varying vec3 vNormal;
@@ -80,7 +85,14 @@ export function TorusShader({ explode = false }: { explode?: boolean }) {
           varying float vSwell;
 
           void main() {
-            vec3 pos = position;
+            // The points circulate: slowly round the ring and faster round the
+            // tube, the way field lines wind on a torus. The form itself holds
+            // its pose, so the movement is in the surface.
+            float angleXY = atan(position.y, position.x) + uTime * 0.05;
+            float angleTube = atan(position.z, length(position.xy) - uRadius) + uTime * 0.16;
+            vec3 outward = vec3(cos(angleXY), sin(angleXY), 0.0);
+            vec3 surfaceNormal = outward * cos(angleTube) + vec3(0.0, 0.0, sin(angleTube));
+            vec3 pos = outward * uRadius + surfaceNormal * mix(uTube, uOpenTube, uExpand);
             vExpand = uExpand;
 
             // Small enough not to read as a scale animation, large enough that
@@ -93,7 +105,7 @@ export function TorusShader({ explode = false }: { explode?: boolean }) {
 
             vec3 worldPos = (modelMatrix * vec4(pos, 1.0)).xyz;
             vWorldPosition = worldPos;
-            vNormal = normalize((modelMatrix * vec4(normalize(pos), 0.0)).xyz);
+            vNormal = normalize((modelMatrix * vec4(surfaceNormal, 0.0)).xyz);
 
             float distToMouse = length(worldPos - uMouse);
             float magneticInfluence = smoothstep(4.0, 0.0, distToMouse);
@@ -102,21 +114,7 @@ export function TorusShader({ explode = false }: { explode?: boolean }) {
             vec3 direction = normalize(uMouse - worldPos);
             vec3 perpendicular = cross(direction, vec3(0.0, 0.0, 1.0));
             pos += direction * magneticInfluence * uMagnetStrength;
-            pos += perpendicular * magneticInfluence * 0.4 * sin(uTime * 2.0 + length(worldPos) * 3.0);
-
-            float angleXY = atan(position.y, position.x);
-            float angleTube = atan(position.z, length(position.xy) - uRadius);
-
-            vec3 spherePos;
-            spherePos.x = cos(angleXY) * cos(angleTube) * uSphereRadius;
-            spherePos.y = sin(angleXY) * cos(angleTube) * uSphereRadius;
-            spherePos.z = sin(angleTube) * uSphereRadius;
-
-            // Proportional to the radius, so the wobble stays a wobble at any
-            // size rather than rounding the ball into a cube.
-            spherePos += normalize(spherePos) * sin(uTime * 1.2 + angleXY * 4.0) * (uSphereRadius * 0.042);
-
-            pos = mix(pos, spherePos, smoothstep(0.0, 1.0, uExpand));
+            pos += perpendicular * magneticInfluence * uMagnetStrength * 0.4 * sin(uTime * 2.0 + length(worldPos) * 3.0);
 
             // Assembly, in two movements. First the points spiral in onto the
             // ring's centreline, so what appears is a single circle being
@@ -125,7 +123,7 @@ export function TorusShader({ explode = false }: { explode?: boolean }) {
             // the far side is still closing while the near side has begun to
             // fill.
             //
-            // Applied last, so it overrides the magnet and the expand: nothing
+            // Applied last, so it overrides the magnet: nothing
             // should tug at a point that has not arrived yet.
             float sweep = abs(atan(position.y, position.x)) / 3.14159265;
             float order = mix(seed, sweep, 0.72);
@@ -139,7 +137,7 @@ export function TorusShader({ explode = false }: { explode?: boolean }) {
             vIntro = arrive;
             vSwell = swell;
 
-            vec3 centre = vec3(normalize(position.xy) * uRadius, 0.0);
+            vec3 centre = outward * uRadius;
 
             // Where a point sets off from: further out along its own radius,
             // turned back round the ring, and a little off the plane.
@@ -163,7 +161,7 @@ export function TorusShader({ explode = false }: { explode?: boolean }) {
             // Finer while they are still a line, since the whole tube is
             // stacked on one circle there.
             float introSize = mix(0.72, 1.0, swell) * (1.0 + back * 0.5);
-            gl_PointSize = mix(2.2 + magneticInfluence * 1.0, 1.25, uExpand) * introSize * (30.0 / -mvPosition.z);
+            gl_PointSize = mix(2.2 + magneticInfluence * 1.0, 1.7, uExpand) * introSize * (30.0 / -mvPosition.z);
           }
         `,
         fragmentShader: `
@@ -222,7 +220,7 @@ export function TorusShader({ explode = false }: { explode?: boolean }) {
 
             // Form shading, kept separate from the toning: one says which way
             // the surface is turned, the other says where round the print it is.
-            float lit = 0.60 + 0.40 * (sin(angle * 0.8 + height * 0.9 + time * 0.22) * 0.5 + 0.5);
+            float lit = 0.60 + 0.40 * (sin(angle + height * 0.9 + time * 0.22) * 0.5 + 0.5);
             return base * lit;
           }
 
@@ -241,8 +239,12 @@ export function TorusShader({ explode = false }: { explode?: boolean }) {
             // silhouette a great many points overlap, and anything stronger
             // sums to white there.
             vec3 viewDir = normalize(vec3(0.0, 0.0, uCameraZ) - vWorldPosition);
-            float rim = pow(1.0 - abs(dot(normalize(vNormal), viewDir)), 3.0);
-            finalColor += vec3(0.16, 0.22, 0.30) * rim * (1.0 - vExpand);
+            float facing = dot(normalize(vNormal), viewDir);
+            float rim = pow(1.0 - abs(facing), 3.0);
+            // The far side shows through, but dimmer, which gives the form a
+            // front and keeps the crowded parts from summing to white.
+            float front = mix(smoothstep(-0.7, 0.5, facing), 1.0, 0.3);
+            finalColor += vec3(0.10, 0.15, 0.21) * rim * (1.0 - vExpand * 0.6);
 
             if (uIsDark < 0.5) {
               finalColor *= mix(1.12, 0.95, vExpand);
@@ -258,6 +260,7 @@ export function TorusShader({ explode = false }: { explode?: boolean }) {
             // they are a line: every point of the tube sits on one circle then,
             // and at full strength that sums to a white ring.
             finalColor += vec3(0.22, 0.36, 0.58) * (1.0 - vSwell) * 0.3;
+            alpha *= front;
             alpha *= smoothstep(0.0, 0.7, vIntro) * mix(0.3, 1.0, vSwell);
 
             gl_FragColor = vec4(finalColor, alpha);
@@ -303,17 +306,17 @@ export function TorusShader({ explode = false }: { explode?: boolean }) {
     if (u.uIntro.value < 1) {
       u.uIntro.value = Math.min(1, u.uIntro.value + dt / 3.6)
     }
-    const intro = u.uIntro.value
 
-    // The one rotation allowed to accumulate. Nearly still while the ring is
-    // being drawn, so it reads as a ring, then easing up to its resting speed.
-    pointsRef.current.rotation.y += (0.05 + intro * intro * 0.19) * dt
-
-    // Tilt and roll oscillate around a fixed pose rather than accumulating.
-    // Left to accumulate, the torus drifts edge-on, where the tube stacks on
-    // itself and additive blending clips the silhouette to white.
-    pointsRef.current.rotation.x = 0.46 + Math.sin(t * 0.17) * 0.16
-    pointsRef.current.rotation.z = Math.sin(t * 0.13) * 0.2
+    // Held at three-quarter view and swayed, never spun: a free turn takes it
+    // edge-on, where it stops being a ring and the points stack up to white. It
+    // leans toward the pointer a little. Opening the menu brings it square on.
+    const pose = 1 - u.uExpand.value * 0.94
+    const lean = explode ? 0.03 : 0.12
+    tilt.current.x = approach(tilt.current.x, -mouse3D.current.y * lean, dt, 2.2)
+    tilt.current.y = approach(tilt.current.y, mouse3D.current.x * lean, dt, 2.2)
+    pointsRef.current.rotation.x = (-0.72 + Math.sin(t * 0.23) * 0.12) * pose + clampTilt(tilt.current.x)
+    pointsRef.current.rotation.y = (0.34 + Math.sin(t * 0.17) * 0.2) * pose + clampTilt(tilt.current.y)
+    pointsRef.current.rotation.z = Math.sin(t * 0.13) * 0.12
     pointsRef.current.position.y = Math.sin(t * 0.42) * 0.09
 
     u.uTime.value = t
@@ -324,11 +327,10 @@ export function TorusShader({ explode = false }: { explode?: boolean }) {
 
     u.uExpand.value = approach(u.uExpand.value, explode ? 1.0 : 0.0, dt, 3.2)
 
-    // The magnet all but switches off once the menu is open: the pointer is
+    // The magnet switches off once the menu is open: the pointer is
     // necessarily inside the form whenever the icons are showing, and at full
-    // strength it drags one side of the ball out into a lobe that no ring of
-    // icons is concentric with.
-    u.uMagnetStrength.value = approach(u.uMagnetStrength.value, explode ? 0.12 : 1.0, dt, 3.8)
+    // strength it drags the band out from under them.
+    u.uMagnetStrength.value = approach(u.uMagnetStrength.value, explode ? 0 : 1, dt, 3.8)
   })
 
   return (

@@ -260,6 +260,23 @@ html[data-motion='on'] .photo[data-loaded='true'] {
   opacity: 1;
 }
 
+/* In the grid they also settle a little as they arrive, and ease in under the
+   pointer. The tile clips it, so the row's edges never move. */
+html[data-motion='on'] .photo-tile .photo {
+  scale: 1.04;
+  transition: opacity 0.7s ease-out, scale 1.1s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html[data-motion='on'] .photo-tile .photo[data-loaded='true'] {
+  scale: 1;
+}
+
+@media (hover: hover) {
+  html[data-motion='on'] .photo-tile:hover .photo[data-loaded='true'] {
+    scale: 1.025;
+  }
+}
+
 .photo-track {
   scrollbar-width: none;
 }
