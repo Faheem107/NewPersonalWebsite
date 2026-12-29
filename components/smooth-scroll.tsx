@@ -21,6 +21,8 @@ export default function SmoothScroll() {
       duration: 1.05,
       easing: t => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
       touchMultiplier: 1.6,
+      // Contents links glide, and stop at the target's scroll-margin.
+      anchors: true,
     })
 
     lenis.on('scroll', ScrollTrigger.update)

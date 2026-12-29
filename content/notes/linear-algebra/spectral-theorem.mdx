@@ -2,7 +2,7 @@
 title: Eigenvalues and the Spectral Theorem
 summary: When is a matrix guaranteed a full set of eigenvectors? The conditions are less generous than you would hope.
 order: 2
-updated: May 2026
+updated: December 2026
 ---
 
 An eigenvector is a direction a transformation leaves alone:
@@ -31,6 +31,26 @@ If $A$ is Hermitian ($A^\dagger = A$) then:
 3. There is an orthonormal basis of eigenvectors, so $A = U \Lambda U^\dagger$ with $U$ unitary and $\Lambda$ real diagonal.
 </Theorem>
 
+<Proof>
+For the first part, let $A\mathbf{v} = \lambda\mathbf{v}$ with $\mathbf{v} \neq 0$. Then
+$\lambda\,\mathbf{v}^\dagger\mathbf{v} = \mathbf{v}^\dagger A\mathbf{v} =
+(A\mathbf{v})^\dagger\mathbf{v} = \bar{\lambda}\,\mathbf{v}^\dagger\mathbf{v}$, so
+$\lambda = \bar{\lambda}$.
+
+For the second, let $A\mathbf{v}_1 = \lambda_1\mathbf{v}_1$ and $A\mathbf{v}_2 =
+\lambda_2\mathbf{v}_2$. Evaluating $\mathbf{v}_1^\dagger A\mathbf{v}_2$ both ways gives
+$(\lambda_2 - \lambda_1)\,\mathbf{v}_1^\dagger\mathbf{v}_2 = 0$, and the first factor is
+not zero.
+
+For the third, use induction on the dimension $n$. The case $n = 1$ is immediate. The
+characteristic polynomial has a root, so $A$ has a unit eigenvector $\mathbf{v}$. If
+$\mathbf{w}$ is orthogonal to $\mathbf{v}$, then $\mathbf{v}^\dagger A\mathbf{w} =
+(A\mathbf{v})^\dagger\mathbf{w} = \lambda\,\mathbf{v}^\dagger\mathbf{w} = 0$, so $A$ maps
+the orthogonal complement of $\mathbf{v}$ into itself. It is still Hermitian there, and
+that space has dimension $n - 1$, so it has an orthonormal basis of eigenvectors. Add
+$\mathbf{v}$ to it. The columns of $U$ are this basis.
+</Proof>
+
 Three properties, all following from one symmetry, and between them they are why
 quantum mechanics uses Hermitian operators for observables: real eigenvalues are
 measurable numbers, orthogonality makes outcomes distinguishable, and completeness
@@ -54,7 +74,7 @@ So $e^{At}$, the solution operator of every linear ODE system, is computable. Th
 eigenvalues determine the behaviour entirely: negative real parts decay, positive
 grow, imaginary parts oscillate. Stability analysis is eigenvalue analysis.
 
-<Statement kind="Application" title="Normal modes">
+<Statement kind="Example" title="Normal modes">
 Coupled oscillators give $M\ddot{\mathbf{x}} = -K\mathbf{x}$. Diagonalising $K$
 relative to $M$ decouples the system into independent oscillators, the normal modes.
 A molecule's vibrational spectrum, a bridge's resonances, and the phonons in a crystal

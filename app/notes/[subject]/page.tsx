@@ -33,7 +33,7 @@ export default async function SubjectPage({ params }: Params) {
         <PageHeader title={s.title} lede={s.blurb} />
 
         <ol className="mt-16">
-          {s.topics.map((topic, i) => (
+          {s.topics.map(topic => (
             <li key={topic.slug}>
               <Link
                 href={`/notes/${s.slug}/${topic.slug}`}
@@ -42,8 +42,8 @@ export default async function SubjectPage({ params }: Params) {
               >
                 {/* Notes within a subject build on each other, so the index is
                     real information rather than decoration. */}
-                <span className="caption md:pt-2 md:text-right">
-                  {String(i + 1).padStart(2, '0')}
+                <span className="caption tabular-nums md:pt-2 md:text-right">
+                  {topic.number}
                 </span>
                 <span>
                   <span className="wght-head block font-display text-[length:var(--text-h3)] leading-snug transition-colors group-hover:text-accent">

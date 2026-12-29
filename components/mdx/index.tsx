@@ -13,7 +13,16 @@ export { default as Gloss } from '@/components/gloss'
  * the rest of the site: a caps label in the left rail, prose in the field.
  */
 
-/** A stated result. `kind` is the label; the rail carries it. */
+/** Results that are asserted, as opposed to remarks about them. */
+const FORMAL = new Set(['Definition', 'Theorem', 'Lemma', 'Corollary', 'Property', 'Result'])
+
+/**
+ * A stated result, headed "Theorem 5.2.1 (Spectral theorem)".
+ *
+ * The number is a CSS counter over the note's own number, so inserting a
+ * statement renumbers the rest. Formal results sit on a tinted field; examples
+ * and consequences carry the same heading on plain paper.
+ */
 export function Statement({
   kind = 'Definition',
   title,
@@ -24,18 +33,19 @@ export function Statement({
   children: ReactNode
 }) {
   return (
-    <div
+    <section
       // The id comes from the same slugify the index uses, so search can
       // deep-link to a statement and the two always agree.
       id={title ? slugify(title) : undefined}
-      className="my-9 grid scroll-mt-28 gap-x-8 gap-y-2 border-t border-border pt-5 md:grid-cols-[7rem_1fr]"
+      data-formal={FORMAL.has(kind)}
+      className="stmt scroll-mt-28"
     >
-      <p className="caption md:pt-1 md:text-right">{kind}</p>
-      <div>
-        {title && <p className="mb-1.5 font-display text-lg leading-snug">{title}</p>}
-        <div className="[&>p:last-child]:mb-0 [&>p]:mb-3">{children}</div>
-      </div>
-    </div>
+      <p className="stmt-head">
+        <span className="stmt-kind">{kind}</span>
+        {title && <span className="stmt-title"> ({title})</span>}
+      </p>
+      {children}
+    </section>
   )
 }
 
@@ -45,7 +55,9 @@ export const Definition = (p: { title?: string; children: ReactNode }) => (
 export const Theorem = (p: { title?: string; children: ReactNode }) => (
   <Statement kind="Theorem" {...p} />
 )
-export const Proof = (p: { children: ReactNode }) => <Statement kind="Proof">{p.children}</Statement>
+
+/** Opens with a run-in "Proof." and closes with a tombstone, both from CSS. */
+export const Proof = (p: { children: ReactNode }) => <div className="proof">{p.children}</div>
 
 /** An aside. Sits in the margin on wide screens, inline on narrow ones. */
 export function Aside({ children }: { children: ReactNode }) {
@@ -133,14 +145,14 @@ export const mdxComponents = {
       className="wght-head mb-3 mt-10 scroll-mt-28 font-display text-[length:var(--text-h3)]"
     />
   ),
-  p: (p: React.ComponentProps<'p'>) => <p {...p} className="mb-5 text-muted-foreground" />,
+  p: (p: React.ComponentProps<'p'>) => <p {...p} className="mb-5" />,
   ul: (p: React.ComponentProps<'ul'>) => (
-    <ul {...p} className="mb-5 list-disc space-y-2 pl-5 text-muted-foreground marker:text-border" />
+    <ul {...p} className="mb-5 list-disc space-y-2 pl-5 marker:text-muted-foreground" />
   ),
   ol: (p: React.ComponentProps<'ol'>) => (
     <ol
       {...p}
-      className="mb-5 list-decimal space-y-2 pl-5 text-muted-foreground marker:text-border"
+      className="mb-5 list-decimal space-y-2 pl-5 tabular-nums marker:text-muted-foreground"
     />
   ),
   li: (p: React.ComponentProps<'li'>) => <li {...p} className="pl-1" />,
@@ -181,7 +193,7 @@ export const mdxComponents = {
     <th {...p} className="caption border-b border-foreground/30 px-3 py-2 text-left" />
   ),
   td: (p: React.ComponentProps<'td'>) => (
-    <td {...p} className="border-b border-border px-3 py-2 text-muted-foreground" />
+    <td {...p} className="border-b border-border px-3 py-2" />
   ),
   Figure,
   Plot,

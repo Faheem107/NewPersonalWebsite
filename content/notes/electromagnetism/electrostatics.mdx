@@ -2,7 +2,7 @@
 title: Electrostatics and the Laplace Equation
 summary: Guessing a solution is a legitimate method. The uniqueness theorem is what makes it one.
 order: 1
-updated: May 2026
+updated: December 2026
 ---
 
 Electrostatics is the study of one equation and its consequences. In a charge-free
@@ -25,6 +25,19 @@ $$
 $$
 </Theorem>
 
+<Proof>
+Call the average $M(R)$ and differentiate it with respect to the radius. Only the
+integrand depends on $R$ once the average is written over solid angle, so
+
+$$
+\frac{dM}{dR} = \frac{1}{4\pi R^2}\oint \frac{\partial \varphi}{\partial n}\,da'
+= \frac{1}{4\pi R^2}\int \nabla^2\varphi \, dV' = 0
+$$
+
+by the divergence theorem. The average is therefore the same for every radius, and as
+$R \to 0$ it tends to $\varphi(\mathbf{r})$ by continuity.
+</Proof>
+
 An immediate corollary: $\varphi$ can have no local maximum or minimum inside a
 region. Any extremum sits on the boundary.
 
@@ -42,6 +55,21 @@ The solution of Poisson's equation in a volume $V$ is uniquely determined by $\r
 inside $V$ together with either $\varphi$ on the boundary (Dirichlet) or
 $\partial\varphi/\partial n$ on it (Neumann, up to a constant).
 </Theorem>
+
+<Proof>
+Suppose $\varphi_1$ and $\varphi_2$ both solve the problem, and let $u = \varphi_1 -
+\varphi_2$. The charge cancels, so $\nabla^2 u = 0$ in $V$, and on the boundary either
+$u = 0$ or $\partial u/\partial n = 0$. Then
+
+$$
+\int_V |\nabla u|^2\,dV = \oint_{\partial V} u\,\frac{\partial u}{\partial n}\,da
+- \int_V u\,\nabla^2 u\,dV = 0.
+$$
+
+The integrand on the left is never negative, so $\nabla u = 0$ everywhere and $u$ is a
+constant. With Dirichlet conditions that constant is zero, since $u$ vanishes on the
+boundary.
+</Proof>
 
 This is the most practically useful theorem in the subject, because it converts
 solving into checking. If you can produce *any* function that satisfies the equation

@@ -110,6 +110,22 @@ prev/next links and the search entries with no code change.
 client dialog can import it without pulling `node:fs` into the browser bundle.
 Matching is strict all-terms, not fuzzy.
 
+## Notes
+
+Numbers are derived, never written. `lib/notes.ts` gives a subject its place and
+a note its `5.2`, and a CSS counter numbers the statements inside it `5.2.1`.
+Reordering or inserting renumbers everything after it, so prose should refer to a
+result by name.
+
+`<Statement kind>` decides the surface. Definition, Theorem, Lemma, Corollary,
+Property and Result sit on a flat wash of the accent; Example, Remark and
+Consequence carry the same heading on plain paper. A naming is a Definition, not
+a Theorem. A Theorem is followed by a `<Proof>`, and if part of it is quoted
+rather than proved, the proof says so. `<Proof>` must open and close on a
+paragraph, since CSS hangs the "Proof." and the tombstone on those.
+
+Body text is full ink. Muted grey is for captions, asides and summaries.
+
 ## Writing
 
 **No em dashes anywhere.** Use a comma, colon or full stop, or restructure.

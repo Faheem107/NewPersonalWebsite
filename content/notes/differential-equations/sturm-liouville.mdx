@@ -2,7 +2,7 @@
 title: Sturm–Liouville Theory
 summary: The structure shared by every well-posed boundary value problem. Its orthogonal basis is not an accident.
 order: 3
-updated: May 2026
+updated: December 2026
 ---
 
 Fourier series, Legendre polynomials, Bessel functions, spherical harmonics, Hermite
@@ -29,6 +29,27 @@ For a regular problem:
 4. $y_n$ has exactly $n-1$ interior zeros.
 </Theorem>
 
+<Proof>
+I prove that the eigenvalues are real and that the eigenfunctions are orthogonal. The
+growth of the $\lambda_n$, completeness and the zero count need heavier tools, and I am
+quoting them.
+
+Write the equation as $\mathcal{L}y = \lambda w y$ with $\mathcal{L}y = -(py')' - qy$. For
+two eigenfunctions, integrating by parts twice gives
+
+$$
+\int_a^b \left(\bar{y}_m\,\mathcal{L}y_n - \overline{\mathcal{L}y_m}\,y_n\right)dx
+= \Big[p\left(\bar{y}_m'\,y_n - \bar{y}_m\,y_n'\right)\Big]_a^b = 0,
+$$
+
+where the bracket vanishes by the boundary conditions. The left side is also
+$(\lambda_n - \bar{\lambda}_m)\int_a^b \bar{y}_m y_n w\,dx$, so that product is zero.
+
+Take $m = n$. The integral is $\int |y_n|^2 w\,dx > 0$, so $\lambda_n = \bar{\lambda}_n$
+and every eigenvalue is real. Now take $\lambda_m \neq \lambda_n$. The prefactor is not
+zero, so the integral must be.
+</Proof>
+
 ## Why orthogonality is automatic
 
 The operator is self-adjoint. Integrate by parts twice and the boundary terms cancel
@@ -46,7 +67,7 @@ eigenvalues and an orthogonal basis to measure in.
 ## The zeros, and why they matter
 
 Property 4 is the least famous and often the most useful. The ground state has no
-interior zeros; the $n$-th excited state has $n-1$.
+interior zeros; the $n$-th excited state, which is $y_{n+1}$, has $n$.
 
 In quantum mechanics this is the node-counting theorem: count the nodes in a
 wavefunction and you know which level it is, without solving anything. It also

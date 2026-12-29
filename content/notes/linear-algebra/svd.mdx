@@ -2,7 +2,7 @@
 title: Singular Value Decomposition
 summary: The one decomposition that works on any matrix whatsoever. What each of its three factors is doing.
 order: 3
-updated: May 2026
+updated: December 2026
 ---
 
 Diagonalisation needs a square matrix and a cooperative one. The SVD needs nothing:
@@ -49,6 +49,28 @@ gives the best rank-$k$ approximation to $A$ in both the spectral and Frobenius 
 No other rank-$k$ matrix is closer.
 </Theorem>
 
+<Proof>
+Let $B$ have rank at most $k$. Its null space has dimension at least $n - k$, so it shares
+a unit vector $x$ with the $(k+1)$-dimensional span of $v_1, \ldots, v_{k+1}$. Since
+$Bx = 0$,
+
+$$
+\|A - B\|_2^2 \geq \|Ax\|^2 = \sum_{i=1}^{k+1} \sigma_i^2\,|v_i^\dagger x|^2 \geq \sigma_{k+1}^2,
+$$
+
+and $\|A - A_k\|_2 = \sigma_{k+1}$ exactly, which settles the spectral norm.
+
+For the Frobenius norm, use Weyl's inequality for singular values, $\sigma_{i+k}(A) \leq
+\sigma_i(A - B) + \sigma_{k+1}(B)$. The last term is zero because $B$ has rank at most
+$k$. Squaring and summing over $i$,
+
+$$
+\|A - B\|_F^2 \geq \sum_{i > k} \sigma_i(A)^2 = \|A - A_k\|_F^2.
+$$
+
+No choice of $B$ does better than $A_k$ in either norm.
+</Proof>
+
 That optimality is what makes the SVD ubiquitous. Image compression keeps the large
 $\sigma_i$ and discards the rest. Principal component analysis is the SVD of a centred
 data matrix. Latent semantic analysis is the SVD of a term–document matrix. In each
@@ -65,7 +87,7 @@ The condition number bounds how much a relative error in the input can be amplif
 the output. A large $\kappa$ means the ellipsoid is a long thin sliver and the inverse
 is dominated by whichever direction was squashed most.
 
-<Statement kind="Practice" title="The pseudoinverse">
+<Statement kind="Remark" title="The pseudoinverse">
 When $A$ is singular or rectangular, $A^+ = V\Sigma^+U^\dagger$, inverting the
 non-zero singular values and transposing, gives the least-squares solution of minimum
 norm. Truncating small $\sigma_i$ before inverting is regularisation, and it is the

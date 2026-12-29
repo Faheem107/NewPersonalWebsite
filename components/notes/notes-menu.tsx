@@ -20,7 +20,17 @@ const plateIn = {
   },
 }
 
-function TopicLink({ subject, slug, title }: { subject: string; slug: string; title: string }) {
+function TopicLink({
+  subject,
+  slug,
+  title,
+  number,
+}: {
+  subject: string
+  slug: string
+  title: string
+  number: string
+}) {
   // Highlight rather than stick. These sit a few pixels apart, and a cursor
   // that snaps to each one's bounds spends the whole time in transit.
   const highlight = useHighlight()
@@ -29,9 +39,12 @@ function TopicLink({ subject, slug, title }: { subject: string; slug: string; ti
       {...highlight}
       href={`/notes/${subject}/${slug}`}
       prefetch
-      className="wght-link block py-[3px] text-[0.9375rem] leading-snug"
+      className="wght-link flex items-baseline gap-2.5 py-[3px] text-[0.9375rem] leading-snug"
     >
-      {title}
+      <span>{title}</span>
+      {/* A contents-page leader, so the eye can carry the number across. */}
+      <span aria-hidden className="min-w-4 flex-1 border-b border-dotted border-foreground/20" />
+      <span className="text-[0.8125rem] tabular-nums">{number}</span>
     </Link>
   )
 }
@@ -112,9 +125,11 @@ function SubjectPlate({
 
       <div className="relative">
         <h2 className="wght-head font-display text-[length:var(--text-h3)] leading-tight">
+          <span className="mr-2.5 tabular-nums text-accent">{subject.number}</span>
           {subject.title}
         </h2>
-        <p className="mt-2.5 text-[0.9375rem] leading-relaxed text-muted-foreground">
+        {/* Four lines held open, so the rules line up across a row. */}
+        <p className="mt-2.5 text-[0.9375rem] leading-relaxed text-muted-foreground sm:min-h-[6.1rem]">
           {subject.blurb}
         </p>
 
@@ -126,6 +141,7 @@ function SubjectPlate({
                 subject={subject.slug}
                 slug={topic.slug}
                 title={topic.title}
+                number={topic.number}
               />
             ))}
           </div>

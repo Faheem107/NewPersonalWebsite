@@ -2,7 +2,7 @@
 title: Fourier Series and the Transform
 summary: The eigenfunction expansion Sturm-Liouville promised. What becomes of it when the interval opens up to infinity.
 order: 4
-updated: July 2026
+updated: December 2026
 ---
 
 The Sturm-Liouville notes ended with a promise: a well-posed boundary value problem hands
@@ -68,6 +68,20 @@ equation with constant coefficients therefore turns into an algebraic one for
 $\tilde{f}(k)$, which you solve by division and invert. Differentiation, the hard
 operation, has been traded for multiplication, the easy one.
 </Statement>
+
+<Proof>
+Let $f$ be differentiable with $f$ and $f'$ integrable, so that $f \to 0$ at both ends.
+Integrate by parts:
+
+$$
+\int_{-\infty}^{\infty} f'(x)\,e^{-ikx}\,dx
+= \Big[f(x)\,e^{-ikx}\Big]_{-\infty}^{\infty} + ik\int_{-\infty}^{\infty} f(x)\,e^{-ikx}\,dx
+= ik\,\tilde{f}(k).
+$$
+
+The boundary term vanishes because $f$ does. Higher derivatives repeat the step, one
+factor of $ik$ each.
+</Proof>
 
 ## The heat equation in one line
 

@@ -2,7 +2,7 @@
 title: Vector Spaces and Inner Products
 summary: The axioms, then an inner product. Carrying both over to function spaces is what most of the physics runs on.
 order: 1
-updated: May 2026
+updated: December 2026
 ---
 
 A vector space is a set you can add and scale. That is nearly the whole definition, and
@@ -27,6 +27,19 @@ $$
 
 with equality precisely when $u$ and $v$ are parallel.
 </Theorem>
+
+<Proof>
+If $v = 0$ both sides are zero. Otherwise take the inner product linear in its second
+argument, as physicists do, and subtract from $u$ its projection onto $v$. With $c =
+\langle v, u\rangle / \langle v, v\rangle$,
+
+$$
+0 \leq \|u - c\,v\|^2 = \|u\|^2 - \frac{|\langle u, v\rangle|^2}{\|v\|^2}.
+$$
+
+Rearranging gives the inequality. Equality holds exactly when $u - c\,v = 0$, that is,
+when $u$ is a multiple of $v$.
+</Proof>
 
 This one inequality is the triangle inequality, the correlation coefficient's bound of
 $\pm 1$, and, applied to position and momentum operators, the Heisenberg uncertainty
@@ -106,6 +119,20 @@ $$
 f(x) = \langle v_f, x \rangle
 $$
 </Theorem>
+
+<Proof>
+If $f = 0$, take $v_f = 0$. Otherwise its null space $N$ is a proper subspace, and it is
+closed because $f$ is continuous. Completeness then guarantees a unit vector $u$
+orthogonal to $N$. For any $x$, the vector $f(x)\,u - f(u)\,x$ lies in $N$, since $f$ of it
+is $f(x)f(u) - f(u)f(x) = 0$. Taking its inner product with $u$,
+
+$$
+0 = \langle u,\, f(x)\,u - f(u)\,x \rangle = f(x) - f(u)\,\langle u, x\rangle,
+$$
+
+so $v_f = \overline{f(u)}\,u$ works. If $v$ and $v'$ both work, then $\langle v - v',
+x\rangle = 0$ for every $x$, and choosing $x = v - v'$ gives $v = v'$.
+</Proof>
 
 This is what guarantees the bra–ket correspondence is well defined in infinite dimensions,
 where "same dimension" is no longer an argument. It is also the reason observables can be

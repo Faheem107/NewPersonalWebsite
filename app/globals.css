@@ -159,10 +159,11 @@
   }
 
   /* A backstop. Every column is fluid, so anything sticking out sideways is a
-     bug elsewhere; this stops it taking the page's alignment with it. */
+     bug elsewhere; this stops it taking the page's alignment with it. `clip`,
+     because `hidden` makes the body a scroll container and nothing sticks. */
   html,
   body {
-    overflow-x: hidden;
+    overflow-x: clip;
   }
 
   body {
@@ -438,6 +439,76 @@ html[data-motion='on'] [data-enter] {
   max-width: 42rem;
   /* Notes carry maths and figures, both of which want more air than body copy. */
   line-height: 1.75;
+  counter-reset: stmt;
+}
+
+/* Full ink for the argument. Grey is kept for captions and asides, so the page
+   has two levels of voice rather than one quiet one. */
+.notes-prose > :is(p, ul, ol),
+.notes-prose :is(.stmt, .proof) {
+  color: color-mix(in srgb, var(--foreground) 90%, transparent);
+}
+
+/* The tint is the accent's own wash laid flat. It bleeds a little past the
+   column so the text inside still lines up with the text outside. */
+.stmt {
+  counter-increment: stmt;
+  margin: 1.75rem 0;
+}
+
+.stmt[data-formal='true'] {
+  margin-inline: -1rem;
+  padding: 1rem 1rem 1.125rem;
+  border-radius: var(--radius-lg);
+  background: rgb(var(--wash) / 0.09);
+}
+
+.stmt > :last-child,
+.proof > :last-child {
+  margin-bottom: 0;
+}
+
+.stmt-head {
+  margin-bottom: 0.375rem;
+}
+
+.stmt-kind {
+  color: var(--accent);
+  font-variation-settings: 'wght' var(--wght-strong);
+}
+
+.stmt-kind::after {
+  content: ' ' var(--note-number, '') '.' counter(stmt);
+  font-variant-numeric: tabular-nums;
+}
+
+.stmt-title {
+  font-variation-settings: 'wght' var(--wght-h3);
+}
+
+.proof {
+  margin: 0 0 1.75rem;
+}
+
+.proof > p:first-child::before {
+  content: 'Proof.';
+  margin-right: 0.5em;
+  font-style: italic;
+  color: var(--muted-foreground);
+}
+
+.proof > p:last-child::after {
+  content: '\220E';
+  float: right;
+  margin-left: 1em;
+  color: var(--muted-foreground);
+}
+
+/* Says where a contents link landed. */
+.notes-prose > h2:target {
+  background: rgb(var(--wash) / 0.12);
+  box-shadow: 0 0 0 0.375rem rgb(var(--wash) / 0.12);
+  border-radius: 2px;
 }
 
 /* Anchors land under the fixed header otherwise, which search deep-links hit. */

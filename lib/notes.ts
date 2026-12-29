@@ -13,11 +13,18 @@ import { slugify } from '@/lib/slug'
 
 const ROOT = path.join(process.cwd(), 'content', 'notes')
 
-export type Heading = { text: string; id: string }
+export type Heading = {
+  text: string
+  id: string
+  /** A named result inside a section, rather than a section itself. */
+  statement?: boolean
+}
 
 export type Topic = {
   slug: string
   subject: string
+  /** "5.2": second note of the fifth subject. Derived from order, never written by hand. */
+  number: string
   title: string
   summary: string
   order: number
@@ -28,6 +35,7 @@ export type Topic = {
 
 export type Subject = {
   slug: string
+  number: number
   title: string
   blurb: string
   order: number
@@ -77,7 +85,7 @@ function extractHeadings(body: string): Heading[] {
     const match = line.match(named)
     if (match) {
       const text = clean(match[1])
-      if (text) out.push({ text, id: slugify(text) })
+      if (text) out.push({ text, id: slugify(text), statement: true })
     }
   }
 
@@ -103,6 +111,7 @@ function readSubject(slug: string): Subject | null {
       return {
         slug: topicSlug,
         subject: slug,
+        number: '',
         title: (data.title as string) ?? titleFromSlug(topicSlug),
         summary: (data.summary as string) ?? '',
         order: (data.order as number) ?? 999,
@@ -114,6 +123,7 @@ function readSubject(slug: string): Subject | null {
 
   return {
     slug,
+    number: 0,
     title: meta.title ?? titleFromSlug(slug),
     blurb: meta.blurb ?? '',
     order: meta.order ?? 999,
@@ -128,6 +138,11 @@ export function getSubjects(): Subject[] {
     .map(readSubject)
     .filter((s): s is Subject => s !== null && s.topics.length > 0)
     .sort((a, b) => a.order - b.order || a.title.localeCompare(b.title))
+    .map((s, i) => ({
+      ...s,
+      number: i + 1,
+      topics: s.topics.map((t, j) => ({ ...t, number: `${i + 1}.${j + 1}` })),
+    }))
 }
 
 export function getSubject(slug: string): Subject | undefined {

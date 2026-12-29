@@ -2,7 +2,7 @@
 title: Ensembles and the Meaning of Temperature
 summary: Three ensembles and what each one holds fixed. Temperature enters as a property of the counting.
 order: 2
-updated: May 2026
+updated: December 2026
 ---
 
 An ensemble is a bookkeeping device. We cannot follow one system through its
@@ -12,8 +12,8 @@ entirely on what you are holding fixed.
 
 ## The three ensembles
 
-<Statement kind="Microcanonical" title="Fixed E, V, N">
-The system is isolated. Every accessible microstate is equally likely, and the
+<Statement kind="Definition" title="Microcanonical ensemble">
+The system is isolated, with $E$, $V$ and $N$ fixed. Every accessible microstate is equally likely, and the
 entropy is defined by counting them:
 
 $$
@@ -24,14 +24,14 @@ This is the equation on Boltzmann's headstone. It is taken as a definition here 
 than derived, and the rest of the subject is built on top of it.
 </Statement>
 
-<Statement kind="Canonical" title="Fixed T, V, N">
-The system exchanges energy with a reservoir. Microstate probabilities are
+<Statement kind="Definition" title="Canonical ensemble">
+The system exchanges energy with a reservoir, which fixes $T$, $V$ and $N$. Microstate probabilities are
 Boltzmann-weighted, and everything follows from the partition function $Z$ through
 the Helmholtz free energy $F = -k_B T \ln Z$.
 </Statement>
 
-<Statement kind="Grand canonical" title="Fixed T, V, μ">
-The system exchanges both energy and particles. Useful whenever particle number is
+<Statement kind="Definition" title="Grand canonical ensemble">
+The system exchanges both energy and particles, which fixes $T$, $V$ and $\mu$. Useful whenever particle number is
 not conserved: photons, phonons, or an open region of a larger system.
 </Statement>
 
@@ -52,7 +52,7 @@ $$
 \frac{\partial \ln \Omega_1}{\partial E_1} = \frac{\partial \ln \Omega_2}{\partial E_2}
 $$
 
-<Theorem title="Temperature">
+<Definition title="Temperature">
 Both sides of that equality are the same quantity, and we name it:
 
 $$
@@ -61,7 +61,7 @@ $$
 
 Temperature is not a substance and not an average energy. It is the rate at which a
 system's microstate count grows as you feed it energy.
-</Theorem>
+</Definition>
 
 This reframing pays off immediately. Heat flows from hot to cold not because of any
 force, but because the total microstate count increases when it does. There is
