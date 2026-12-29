@@ -16,7 +16,7 @@ export default function ThoughtsPage() {
       <div ref={scope} className="mx-auto w-full max-w-2xl px-6 pb-32 pt-36 md:px-8 md:pt-44">
         <PageHeader
           title="Some thoughts!"
-          lede="Short pieces about things I went to look up and then stayed with much longer than I meant to. Often it is a story everyone knows that turns out to be shakier than its retelling."
+          lede="Short pieces about things I looked up, usually because I had something slightly wrong. Corrections are welcome."
         />
 
         <div className="mt-20">
